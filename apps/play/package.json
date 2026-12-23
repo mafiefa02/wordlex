@@ -11,7 +11,8 @@
     "build": "vp build",
     "start": "NODE_ENV=production node --env-file-if-exists=.env scripts/start.ts",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
-    "db:seed": "node --env-file-if-exists=.env scripts/seed-words.ts"
+    "db:seed": "node --env-file-if-exists=.env scripts/seed-words.ts",
+    "db:session": "node --env-file-if-exists=.env scripts/dev-session.ts"
   },
   "dependencies": {
     "@effect/sql-pg": "4.2.2",

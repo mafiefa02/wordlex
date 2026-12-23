@@ -5,7 +5,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effec
 
 const Language = Schema.Literals(LANGUAGES);
 const Length = Schema.Literals(LENGTHS);
-const Track = Schema.Struct({ language: Language, length: Length });
+export const Track = Schema.Struct({ language: Language, length: Length });
 const GameStatus = Schema.Literals(["playing", "won", "lost", "abandoned"]);
 
 /** Today's Daily on one Track, and where this Player stands on it. */
