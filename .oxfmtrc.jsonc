@@ -3,7 +3,6 @@
   "ignorePatterns": [
     "**/*.md",
     ".claude/**",
-    ".agents/**",
     "**/dist/**",
     "**/.next/**",
     "**/.output/**",
@@ -14,7 +13,6 @@
     // drizzle-kit rewrites its snapshots on every generate.
     "apps/api/drizzle/meta/**",
     "apps/landing/next-env.d.ts",
-    ".intent/**",
   ],
   "sortTailwindcss": {
     // If this path ever stops resolving, oxfmt exits 0 and quietly stops sorting.
