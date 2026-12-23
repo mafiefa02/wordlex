@@ -1,0 +1,129 @@
+---
+import type { Mark } from "@wordlex/domain/mark";
+
+/*
+  Five solved boards, placed by hand: the positions are a composition, not data. `marks` holds one
+  letter per Tile, the first letter of its Mark.
+*/
+const SPECS = [
+  {
+    at: { x: "1%", y: "4%", rotate: "-7deg" },
+    opacity: 0.34,
+    tile: 56,
+    delay: 0,
+    rows: [
+      { word: "AVERY", marks: "paepa" },
+      { word: "TISAR", marks: "paaep" },
+      { word: "GREAT", marks: "eeeee" },
+    ],
+  },
+  {
+    at: { x: "44%", y: "-2%", rotate: "-3deg" },
+    opacity: 0.3,
+    tile: 52,
+    delay: 150,
+    rows: [
+      { word: "LYNCINE", marks: "paappae" },
+      { word: "PIEWIPE", marks: "apaaaae" },
+      { word: "ARTICLE", marks: "eeeeeee" },
+    ],
+  },
+  {
+    at: { x: "73%", y: "6%", rotate: "5deg" },
+    opacity: 0.4,
+    tile: 58,
+    delay: 300,
+    rows: [
+      { word: "MORWAP", marks: "aaeapa" },
+      { word: "TORIDA", marks: "aaeaap" },
+      { word: "BARANG", marks: "eeeeee" },
+    ],
+  },
+  {
+    at: { x: "0%", y: "58%", rotate: "-5deg" },
+    opacity: 0.32,
+    tile: 54,
+    delay: 450,
+    rows: [
+      { word: "MANGGA", marks: "apaaae" },
+      { word: "TARIKH", marks: "apapea" },
+      { word: "CILAKA", marks: "eeeeee" },
+    ],
+  },
+  {
+    at: { x: "68%", y: "54%", rotate: "-4deg" },
+    opacity: 0.34,
+    tile: 56,
+    delay: 600,
+    rows: [
+      { word: "KERASAK", marks: "eppaaaa" },
+      { word: "KERAKAP", marks: "eppaaaa" },
+      { word: "KRINGÊT", marks: "eeeeeee" },
+    ],
+  },
+];
+
+const MARKS: Record<string, Mark> = { e: "exact", p: "present", a: "absent" };
+
+const TILE_COLOURS: Record<Mark, string> = {
+  exact: "[--mark-bg:var(--exact)] [--mark-fg:var(--exact-foreground)]",
+  present: "[--mark-bg:var(--present)] [--mark-fg:var(--present-foreground)]",
+  absent: "[--mark-bg:var(--absent)] [--mark-fg:var(--absent-foreground)]",
+};
+
+const tilesOf = (word: string, marks: string) =>
+  [...word].map((letter, column) => ({
+    letter,
+    colour: TILE_COLOURS[MARKS[marks.charAt(column)] ?? "absent"],
+  }));
+
+/*
+  In dark mode --present and --lang-su are the same colour, so a full-chroma Mark here would read
+  as "Basa Sunda" above the list where that hue means exactly that. The Marks still separate by
+  lightness (ADR 0016).
+*/
+const FIELD =
+  "pointer-events-none absolute [filter:saturate(0.28)] inset-y-0 left-1/2 w-screen -translate-x-1/2 [mask-image:linear-gradient(to_bottom,transparent_0%,black_9%,black_68%,transparent_98%)]";
+
+/* The hole clears the headline, which stays near 42% of the viewport at every width. */
+const HOLE =
+  "absolute inset-0 [mask-image:radial-gradient(52%_68%_at_42%_44%,transparent_0%,transparent_42%,black_92%)] max-[860px]:[mask-image:linear-gradient(to_bottom,transparent_0%,black_60%)]";
+
+const BOARD =
+  "absolute grid gap-1 opacity-(--o) [--tile:var(--tile-base)] max-[1400px]:[--tile:calc(var(--tile-base)*0.82)] max-[1100px]:[--tile:calc(var(--tile-base)*0.7)] max-[860px]:[--tile:calc(var(--tile-base)*0.6)] max-[1100px]:[&:nth-child(2)]:hidden max-[860px]:[&:nth-child(n+5)]:hidden max-[860px]:opacity-[calc(var(--o)*0.5)]";
+
+const TILE =
+  "grid aspect-square w-(--tile) place-items-center rounded-md border border-border font-bold leading-none [font-size:calc(var(--tile)*0.46)] [backface-visibility:hidden] motion-safe:animate-field-flip motion-safe:[animation-delay:calc(var(--d)+var(--i)*40ms)] motion-reduce:border-transparent motion-reduce:bg-(--mark-bg) motion-reduce:text-(--mark-fg)";
+---
+
+{/* Decoration. Every board is already solved, so nothing here is a claim about today's Dailies. */}
+<div class={FIELD} aria-hidden="true">
+  <div class={HOLE}>
+    {SPECS.map((board) => (
+      <div
+        class={BOARD}
+        style={{
+          left: board.at.x,
+          top: board.at.y,
+          rotate: board.at.rotate,
+          "--o": board.opacity,
+          "--tile-base": `${board.tile}px`,
+          "--d": `${board.delay}ms`,
+        }}
+      >
+        {board.rows.map(({ word, marks }, line) => (
+          <div
+            class="grid [grid-template-columns:repeat(var(--len),var(--tile))] gap-1"
+            style={{ "--len": word.length }}
+          >
+            {tilesOf(word, marks).map(({ letter, colour }, column) => (
+              <span class:list={[TILE, colour]} style={{ "--i": line * word.length + column }}>
+                {letter}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    ))}
+  </div>
+</div>

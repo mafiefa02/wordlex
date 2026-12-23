@@ -10,6 +10,7 @@
     "check": "astro check"
   },
   "dependencies": {
+    "@wordlex/domain": "workspace:*",
     "@wordlex/ui": "workspace:*",
     "astro": "^7.5.3"
   },
@@ -18,6 +19,7 @@
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@vercel/config": "catalog:",
+    "@vercel/og": "^1.4.0",
     "typescript": "~6.0.3",
     "vite": "catalog:"
   }

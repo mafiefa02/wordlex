@@ -1,0 +1,12 @@
+---
+interface Props {
+  title?: string;
+}
+
+const { title } = Astro.props;
+---
+
+<section class="flex flex-col gap-3">
+  {title && <h2 class="text-xl font-semibold tracking-[-0.02em] text-foreground">{title}</h2>}
+  <slot />
+</section>

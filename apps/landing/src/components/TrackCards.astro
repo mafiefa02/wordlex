@@ -1,0 +1,75 @@
+---
+import {
+  LANGUAGE_NAMES,
+  LANGUAGES,
+  type Language,
+  LENGTHS,
+  type Track,
+} from "@wordlex/domain/track";
+import { PLAY_URL } from "astro:env/server";
+
+/** The word for "play" in each language. */
+const CUES: Record<Language, string> = { en: "Play", id: "Main", su: "Ulin", jv: "Dolan" };
+
+/* Hue only confirms: the glyph sits beside the name, never replacing it (ADR 0014). */
+const HUES: Record<Language, string> = {
+  en: "[--hue:var(--lang-en)]",
+  id: "[--hue:var(--lang-id)]",
+  su: "[--hue:var(--lang-su)]",
+  jv: "[--hue:var(--lang-jv)]",
+};
+
+/*
+  `--canvas` is the background without its hue. Each tint is mostly background, so in `oklch` a grey
+  that kept its hue would pull all four cards to the same violet.
+*/
+const CARD =
+  "group relative flex flex-col gap-5 overflow-hidden rounded-lg p-7 [--canvas:oklch(from_var(--background)_l_c_none)] [--edge:color-mix(in_oklch,var(--hue),transparent_74%)] [--tint:color-mix(in_oklch,var(--hue),var(--canvas)_92%)] border border-(--edge) bg-(--tint) transition-[background-color] duration-300 ease-out-strong hover:[background:color-mix(in_oklch,var(--hue),var(--canvas)_86%)]";
+
+/* A faint wash, not a control: the chips are the links. The corner cuts the word off on purpose. */
+const CUE =
+  "pointer-events-none absolute -top-[34px] -right-[30px] z-0 text-[132px] leading-none font-bold tracking-[-0.05em] text-(--hue) opacity-20 select-none [mask-image:linear-gradient(to_left,black_34%,transparent_76%)] transition-[opacity,transform] duration-300 ease-out-strong pointer-fine:opacity-0 pointer-fine:motion-safe:translate-x-4 pointer-fine:group-hover:translate-x-0 pointer-fine:group-hover:opacity-20 pointer-fine:group-focus-within:translate-x-0 pointer-fine:group-focus-within:opacity-20";
+
+/*
+  Only a real pointer hides the chips at rest. Touch has no hover, so there they always show. Only
+  opacity and transform move, so a reveal never resizes the card.
+*/
+const CHIP =
+  "inline-flex items-center justify-center rounded-md border border-(--edge) px-3.5 py-[7px] text-sm leading-5 font-semibold text-foreground tabular-nums no-underline transition-[opacity,transform,background-color,border-color] duration-300 ease-out-strong hover:[border-color:color-mix(in_oklch,var(--hue),transparent_40%)] hover:[background:color-mix(in_oklch,var(--hue),var(--canvas)_78%)] pointer-fine:opacity-0 pointer-fine:motion-safe:translate-y-2 pointer-fine:group-hover:translate-y-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:translate-y-0 pointer-fine:group-focus-within:opacity-100";
+
+/* The delays sit on the revealed state only, so on the way out everything leaves together. */
+const STAGGER: Record<Track["length"], string> = {
+  5: "pointer-fine:group-hover:motion-safe:delay-[50ms] pointer-fine:group-focus-within:motion-safe:delay-[50ms]",
+  6: "pointer-fine:group-hover:motion-safe:delay-[100ms] pointer-fine:group-focus-within:motion-safe:delay-[100ms]",
+  7: "pointer-fine:group-hover:motion-safe:delay-[150ms] pointer-fine:group-focus-within:motion-safe:delay-[150ms]",
+};
+
+const trackUrl = ({ language, length }: Track) =>
+  new URL(`/?lang=${language}&length=${length}`, PLAY_URL).href;
+---
+
+<div class="mt-8 grid gap-3 min-[861px]:grid-cols-2">
+  {LANGUAGES.map((language) => (
+    <div class:list={[CARD, HUES[language]]}>
+      <span class={CUE} aria-hidden="true">
+        {CUES[language]}
+      </span>
+      <p class="relative z-1 flex items-center gap-4 text-[26px] leading-8 font-semibold tracking-[-0.02em]">
+        <span class="size-7 shrink-0 rotate-45 rounded-lg bg-(--hue)" aria-hidden="true" />
+        {LANGUAGE_NAMES[language]}
+      </p>
+      <div class="relative z-1 flex flex-wrap gap-2">
+        {LENGTHS.map((length) => (
+          <a class:list={[CHIP, STAGGER[length]]} href={trackUrl({ language, length })}>
+            {length} Letters
+          </a>
+        ))}
+      </div>
+    </div>
+  ))}
+</div>
+<p class="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border px-5 py-3.5 text-sm text-muted-foreground">
+  <b class="font-semibold text-foreground">More languages</b>
+  Each one needs a Dictionary and an Answer Pool built before it can open.
+  <span class="ml-auto">Not yet</span>
+</p>

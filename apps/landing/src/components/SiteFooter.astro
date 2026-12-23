@@ -1,0 +1,48 @@
+---
+import GitHub from "@wordlex/ui/assets/github.svg";
+import Globe from "@wordlex/ui/assets/globe.svg";
+import LinkedIn from "@wordlex/ui/assets/linkedin.svg";
+import Button from "./Button.astro";
+import Logo from "./Logo.astro";
+import ThemeToggle from "./ThemeToggle.astro";
+
+// The globe is stroked where the brand marks are filled, so it needs 16px to weigh the same as
+// their 14px.
+const SOCIALS = [
+  { label: "GitHub", href: "https://github.com/mafiefa02", Icon: GitHub, size: "size-3.5" },
+  { label: "LinkedIn", href: "https://linkedin.com/in/mafiefa", Icon: LinkedIn, size: "size-3.5" },
+  { label: "Personal Website", href: "https://afiefabd.com/", Icon: Globe, size: "size-4" },
+];
+---
+
+<footer class="border-t border-border pt-8 pb-12">
+  <div class="mx-auto flex max-w-[960px] flex-wrap items-center justify-between gap-4 px-6">
+    <span class="text-muted-foreground">
+      <Logo size={14} mono />
+    </span>
+    <nav class="flex items-center gap-6 text-sm">
+      <a class="text-muted-foreground hover:text-foreground hover:underline" href="/privacy">
+        Privacy
+      </a>
+      <a class="text-muted-foreground hover:text-foreground hover:underline" href="/tos">
+        Terms
+      </a>
+      {/* The negative margin keeps the 28px controls from growing the row. */}
+      <div class="-my-1 flex items-center gap-0.5">
+        {SOCIALS.map(({ label, href, Icon, size }) => (
+          <Button
+            variant="ghost"
+            size="icon"
+            href={href}
+            aria-label={label}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon class={size} aria-hidden="true" />
+          </Button>
+        ))}
+        <ThemeToggle />
+      </div>
+    </nav>
+  </div>
+</footer>
