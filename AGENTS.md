@@ -30,12 +30,15 @@ A few rules worth knowing before you edit:
   the `player` row and carries over today's Games only (ADR 0027).
 - Everything `apps/play` asks the API for is a TanStack Query query or mutation, and
   `api.ts` throws `ApiError` rather than returning a result (ADR 0031). Nothing there
-  should grow its own loading flag or its own copy of a server answer. The effects
-  left in that app subscribe to `window`, which is what effects are for.
-- The writes this app defines (`POST /game`, `POST /guess`) require an
+  should grow its own loading flag or its own copy of a server answer. The one
+  exception is the board snapshot in `board-snapshot.ts`, which only seeds the query
+  (`docs/board-offline-cache-design.md`). The effects left in that app subscribe to
+  `window` or manage timers. Do not use an effect to fetch or to compute a value.
+- In `apps/api`, `POST /game` and `POST /guess` require an
   `Idempotency-Key` holding a uuid and store it on the row they create, so a
   retry cannot spend a second Guess or start a second Game. On `POST /game` that
-  key is a credential — read ADR 0024 before you touch it.
+  key is a credential — read ADR 0024 before you touch it. `POST /me/badges/seen`
+  takes no key, because repeating it changes nothing.
 
 `pnpm build`, `pnpm check-types`, `pnpm test`, `pnpm lint`, `pnpm format`.
 
