@@ -10,7 +10,7 @@ import { LogoMark } from "#components/Logo";
 import { GetStoryCard } from "./GetStoryCard.ts";
 import { resultLine, shareText } from "./share.ts";
 
-const ResultSheetMessage = UiSchema.TaggedEnum({
+export const ResultSheetMessage = UiSchema.TaggedEnum({
   PressedOutside: {},
   ClickedClose: {},
   ClickedShare: { card: Schema.instanceOf(File) },

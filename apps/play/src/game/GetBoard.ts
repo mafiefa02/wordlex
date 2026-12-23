@@ -21,7 +21,7 @@ const BoardWithSnapshot = SavedBoard.pipe(
     Schema.toType(Board),
     SchemaTransformation.transform({
       decode: (saved): Board => saved,
-      encode: ({ answer: _answer, ...board }) => board,
+      encode: (board) => board,
     }),
   ),
 );

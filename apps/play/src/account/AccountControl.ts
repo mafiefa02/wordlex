@@ -11,7 +11,7 @@ import { BoardSnapshots } from "#game/BoardSnapshots";
 import { SITE_URL } from "#site";
 import { GetAccount } from "./GetAccount.ts";
 
-const AccountControlMessage = UiSchema.TaggedEnum({
+export const AccountControlMessage = UiSchema.TaggedEnum({
   /** `byKeyboard` is false for a mouse or a finger. */
   ClickedTrigger: { byKeyboard: Schema.Boolean },
   RequestedOpenPopup: {},
