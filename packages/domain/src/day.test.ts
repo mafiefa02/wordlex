@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { dayEndsAt, dayStartsAt, wordlexDay } from "./day";
+import { describe, expect, it } from "vite-plus/test";
+import { dayEndsAt, dayStartsAt, wordlexDay } from "./day.ts";
 
 describe("wordlexDay", () => {
   it("rolls over at 17:00 UTC, not at UTC midnight", () => {

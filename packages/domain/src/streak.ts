@@ -1,4 +1,4 @@
-import { nextDay, previousDay, type WordlexDay } from "./day";
+import { nextDay, previousDay, type WordlexDay } from "./day.ts";
 
 /**
  * A run of consecutive WordleX Days on which something happened, counted two

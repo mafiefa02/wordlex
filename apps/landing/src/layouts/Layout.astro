@@ -1,0 +1,26 @@
+---
+import icon from "@wordlex/ui/assets/icon.svg?url";
+import { themeInitScript } from "@wordlex/ui/theme";
+import "../styles.css";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href={icon} type="image/svg+xml" />
+    <script is:inline set:html={themeInitScript} />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

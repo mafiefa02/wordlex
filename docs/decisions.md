@@ -18,8 +18,9 @@ The Answer and the Dictionary never reach the browser. Badges and Streaks are wo
 nothing if a browser can report its own results. The Dictionary is not a secret, but
 checking it on the server is how we learn which real words it is missing.
 
-A word the Dictionary lacks must never spend a row. Only `apps/api` may hold the
-database connection string, because that is all that keeps the word lists private.
+A word the Dictionary lacks must never spend a row. The pages and the API are one app, so
+the server's side of it is `apps/play/src/server`. Only that code may read the word lists or
+hold the database connection string. A lint rule stops browser code from importing it.
 
 ### 0004: How the word lists are derived
 
@@ -130,13 +131,14 @@ sign-in.
 
 ## The API
 
-### 0006: Three subdomains with a shared session cookie
+### 0006: Two subdomains, with the API inside the game
 
-`wordlex.afiefabd.com`, `play.` and `api.` deploy separately. The session cookie is set
-on `wordlex.afiefabd.com`, so all three must stay under it. Do not widen it to
-`afiefabd.com`, which would send it to unrelated sites.
+`wordlex.afiefabd.com` is a static site. `play.wordlex.afiefabd.com` is one server that
+renders the game and answers `/api/*`, so the browser never makes a cross-origin call. The
+two deploy separately. Cookies that both need are set on `wordlex.afiefabd.com`, so both must
+stay under it. Do not widen them to `afiefabd.com`, which would send them to unrelated sites.
 
-The API is pinned to Singapore. It reaches Postgres through Supavisor in transaction
+The play server is pinned to Singapore. It reaches Postgres through Supavisor in transaction
 mode, which cannot keep prepared statements, so the client sets `prepare: false`.
 
 ### 0010: No rate limit on our own routes
@@ -190,7 +192,8 @@ fails for colour-blind readers. The graphs are not built yet.
 
 ### 0016: One UI package, and Marks told apart by lightness
 
-Both apps take their tokens and components from `packages/ui`. The three Marks differ in
+Both apps take their tokens, fonts and artwork from `packages/ui`. It is CSS and plain files,
+because Astro and Effect UI have no component format in common. The three Marks differ in
 lightness as well as hue, so they survive greyscale. Keep that, and a 4.5:1 contrast,
 when you change them. The rest of the interface is neutral so that the four language
 colours stand out.
@@ -202,8 +205,13 @@ posted a week later. The card is drawn on a canvas with its own fixed colours, b
 libraries that turn a page into an image fail without an error. It is drawn when the
 result sheet opens, because Safari refuses to share too long after a press.
 
-### 0031: Server state lives in TanStack Query
+### 0031: Server state lives in Effect UI queries
 
-Retries and automatic refetching are off. The Player already has a retry button, and a
-board that arrives mid-reveal would replace the Tiles during the animation. The
-`QueryClient` is created per request, so that one Player's board can never reach another.
+The board is never retried or refetched on its own. The Player already has a retry button,
+and a board that arrives mid-reveal would replace the Tiles during the animation. Effect UI
+refetches when the tab is shown again or the network returns, so a board query must set
+`refetchOnVisibility` and `refetchOnConnectivity` to `false`.
+
+`layerHttp` builds a page's services once and shares them between requests. Anything that
+belongs to one Player must be provided per request instead, with `HtmlServer.renderToHtml`,
+so that one Player's board can never reach another.

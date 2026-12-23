@@ -52,11 +52,7 @@ const FREQ_CUT = 10_000; // ADR 0004's Answer Pool cut for EN and ID
 const WEB2 = "/usr/share/dict/web2";
 
 /** Strips accents and lowercases, matching how the Dictionary lookup normalises. */
-const fold = (s) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
+const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const isWord = (s) => /^[a-z]+$/.test(s);
 
 const REFRESH = process.argv.includes("--refresh");

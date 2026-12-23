@@ -4,19 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "types": "./src/index.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "scripts": {
-    "build": "tsup",
-    "check-types": "tsc --noEmit",
-    "test": "vitest run"
+    "./day": "./src/day.ts",
+    "./mark": "./src/mark.ts",
+    "./score": "./src/score.ts",
+    "./streak": "./src/streak.ts",
+    "./track": "./src/track.ts"
   },
   "devDependencies": {
-    "tsup": "^8.5.1",
-    "typescript": "^6.0.3",
-    "vitest": "^4.1.11"
+    "vite-plus": "catalog:"
   }
 }

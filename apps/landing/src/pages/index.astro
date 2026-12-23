@@ -1,0 +1,14 @@
+---
+import { PLAY_URL } from "astro:env/server";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="WordleX">
+  <main class="mx-auto flex min-h-svh max-w-md flex-col items-start justify-center gap-4 p-6">
+    <h1 class="text-2xl font-semibold">WordleX</h1>
+    <p>A daily word game in English, Bahasa Indonesia, Sundanese and Javanese.</p>
+    <a class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" href={PLAY_URL}>
+      Play
+    </a>
+  </main>
+</Layout>

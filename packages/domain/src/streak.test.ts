@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { streak } from "./streak";
+import { describe, expect, it } from "vite-plus/test";
+import { streak } from "./streak.ts";
 
 const TODAY = "2026-08-27";
 
