@@ -69,7 +69,7 @@ export const word = pgTable(
 );
 
 /**
- * A signed-in Player (ADR 0022, reversing ADR 0007's anonymous half). Everything
+ * A signed-in Player (ADR 0022). Everything
  * a Player owns points here, never at better-auth's `user`.
  *
  * **Nothing writes a row here yet** — anonymous play is Game-scoped and has no

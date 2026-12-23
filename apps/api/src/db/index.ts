@@ -5,7 +5,7 @@ import * as authSchema from "./auth-schema.js";
 import * as schema from "./schema.js";
 
 // Supavisor in transaction mode hands out a different backend per statement, so
-// a prepared statement is rarely still there when it is reused (ADR 0015). It
+// a prepared statement is rarely still there when it is reused (ADR 0006). It
 // stays off locally too, where there is no pooler, so dev behaves like prod.
 const client = postgres(env.databaseUrl, { prepare: false });
 

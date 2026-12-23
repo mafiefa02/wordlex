@@ -71,7 +71,7 @@ describe("the Origin check", () => {
 
     // The attack the guard exists to stop: a cross-site POST to /game would
     // start a second Game and overwrite the token, discarding the first
-    // (ADRs 0021, 0022).
+    // (ADR 0022).
     const response = await player.post(
       "/game",
       { language: "en", length: 5 },

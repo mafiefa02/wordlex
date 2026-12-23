@@ -21,7 +21,7 @@ two jobs — CORS, and a check on every write. **Any POST without an allowlisted
 `Origin` header is refused with 403**, because CORS only gates reading a
 response, and a cross-site form POST is never preflighted. Without that, an
 attacker's page could POST to `/game` and overwrite a Game token, which is the
-same as discarding that Game (ADRs 0021, 0022).
+same as discarding that Game (ADR 0022).
 
 `POST /game` and `POST /guess` also need an `Idempotency-Key` holding a **uuid**
 (ADR 0024), so `curl` needs both:
@@ -287,7 +287,7 @@ so it is a decision rather than a default — see `docs/open-questions.md`.
 ## The database
 
 Two connections. `DATABASE_URL` is the app's, through Supavisor in transaction
-mode, which is why the client is built with `prepare: false` (ADR 0015).
+mode, which is why the client is built with `prepare: false` (ADR 0006).
 `DIRECT_URL` is port 5432 and is what migrations and seeding use, because
 transaction-mode pooling gives out a different backend per statement and DDL
 cannot rely on that. Locally both point at the same container.

@@ -34,7 +34,7 @@ const CHOSEN =
   "text-foreground [background:color-mix(in_oklch,var(--hue),var(--background)_84%)] [box-shadow:inset_0_0_0_1px_color-mix(in_oklch,var(--hue),transparent_62%)]";
 
 /**
- * The Track, which lives in the URL (ADR 0001). Every pill is a real link, so a
+ * The Track, which lives in the URL. Every pill is a real link, so a
  * Track is shareable and the back button works.
  */
 export function TrackBar({ language, length }: { language: Language; length: Length }) {

@@ -223,7 +223,7 @@ export function useGame(language: Language, length: Length) {
   const unsent = guess.error instanceof ApiError && guess.error.code === "UNREACHABLE";
 
   /**
-   * The message stands in the rows the board is not using (ADR 0029), so it is
+   * The message stands in the rows the board is not using, so it is
    * only a message while there is no board to stand in for. A read that failed
    * behind a board already on screen keeps that board: it is the last thing the
    * server said and it is still worth playing.

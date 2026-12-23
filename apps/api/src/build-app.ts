@@ -57,7 +57,7 @@ export function configureApp(app: FastifyInstance) {
   // SameSite=Lax makes that worse rather than better for `POST /game`: the
   // victim's token is withheld on a cross-site POST, so the handler would see no
   // Game, start one, and overwrite the token that was already there — discarding
-  // the Game they were playing (ADRs 0021, 0022).
+  // the Game they were playing (ADR 0022).
   app.addHook("onRequest", async (request, reply) => {
     if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") {
       return;

@@ -4,7 +4,7 @@ import type { Mark } from "./mark";
  * Scores one Guess against the Answer, one Mark per Tile.
  *
  * Both words are the normalised form the Dictionary is keyed by — lowercased,
- * diacritics folded, `a-z` only — and one Latin character is one Tile (ADR 0002),
+ * diacritics folded, `a-z` only — and one Latin character is one Tile, even in `ng`,
  * so comparing them character by character is comparing them Tile by Tile.
  *
  * Exact matches are assigned first and *consume* the Answer letter they matched;

@@ -12,8 +12,10 @@ Read what your task touches, not all of it.
   WordleX Day. Read it before you name something in the game or write text a
   Player sees. Code uses these names, and "user", "mode" and "invalid word" are
   wrong here for reasons written down there.
-- `docs/adr/` holds the decisions. Open the ones cited below or in the code you
-  are changing. Never rewrite an ADR. Amend it with a note at the top.
+- `docs/decisions.md` holds the decisions that the code cannot explain. "ADR 0024",
+  here or in a comment, means entry 0024 there. Read an entry before you change code
+  that cites it. When a decision changes, edit its entry. Add one only when the reason
+  would not fit in a comment beside the code.
 - `docs/open-questions.md` holds what is still undecided.
 
 ## Rules that hold everywhere
