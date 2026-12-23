@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      // T3 Code runs the setup script from t3.json.
+      "entry": ["scripts/*.{ts,mjs}"],
+    },
+    "apps/play": {
+      // index.html names the client entry and vite.config.ts the server entry.
+      "entry": ["src/entry.{client,server}.ts"],
+    },
+  },
+}

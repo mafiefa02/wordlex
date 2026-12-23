@@ -8,44 +8,43 @@ Start with `CONTEXT.md` for the vocabulary, `docs/decisions.md` for the decision
 ## Running it
 
 ```sh
-pnpm install
-docker compose up -d --wait
-cp apps/api/.env.example apps/api/.env
-#   fill in the two secrets and the Google OAuth client — apps/api/README.md says how
-cp apps/play/.env.example apps/play/.env
-cp apps/landing/.env.example apps/landing/.env
-pnpm --filter @wordlex/api db:migrate
-pnpm --filter @wordlex/api db:seed
+node scripts/setup-worktree.ts
 pnpm dev
 ```
 
-`docker compose` runs two Postgres containers on Supabase's image, so `pg_cron`
-is the same one production has (ADR 0019). `db` on 5432 is the one you develop
-against; `db-test` on 5433 is the one `apps/api`'s tests migrate and truncate,
-and it keeps its data in a tmpfs so every run starts from an empty database.
+You need Node 24 or newer to start the setup script, and pnpm. The script installs the
+dependencies along with the pinned Node, creates each app's `.env` from its `.env.example`,
+and clones the Effect source into `.repos/effect`. In T3 Code it runs on every new worktree.
 
-- Landing page — http://localhost:3000
-- Play — http://localhost:3001
-- API — http://localhost:4000/health
+- Landing page: http://localhost:3000
+- Play, and its API: http://localhost:3001 and http://localhost:3001/api/health
 
-`pnpm build`, `pnpm check-types` and `pnpm test` run across every package.
-`pnpm lint` and `pnpm format` are oxlint and oxfmt, which run over the whole
-repo in one pass rather than per package.
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Both dev servers. `pnpm dev:play` and `pnpm dev:landing` start one. |
+| `pnpm check` | Format, lint, types and unused code, for the whole repo |
+| `pnpm check:changed` | `check`, then only the tests your changes reach. Run it before a push. |
+| `pnpm test` | Every test |
+| `pnpm build` | Both apps |
+| `pnpm fmt` | Format everything |
+| `pnpm --filter @wordlex/play start` | Serve the built play app |
 
-Git hooks are lefthook's, installed by `pnpm install`. Committing formats and
-lints the staged files; pushing builds whichever packages the outgoing commits
-touch and runs every test, which needs `db-test` to be up. Markdown is
-deliberately left unformatted, so the docs keep their hand-wrapped prose.
+These scripts run [Vite+](https://viteplus.dev) (`vp`), which bundles the dev server, test
+runner, formatter, linter and Git hooks. The repo installs its own copy, so you do not need a
+global one. If you have one, `vp run check` is the same as `pnpm check`.
+
+`docker compose up -d --wait` starts two Postgres containers on Supabase's image, so
+`pg_cron` is the same one production has (ADR 0019). `db` on 5432 is for development.
+`db-test` on 5433 is for tests, and starts empty every time. Nothing connects to them yet.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| [`apps/landing`](apps/landing) | Next.js, `wordlex.afiefabd.com` |
-| [`apps/play`](apps/play) | TanStack Start, `play.wordlex.afiefabd.com` |
-| [`apps/api`](apps/api) | Fastify, `api.wordlex.afiefabd.com` |
+| [`apps/landing`](apps/landing) | Astro, static, `wordlex.afiefabd.com` |
+| [`apps/play`](apps/play) | Effect UI and its HTTP API in one server, `play.wordlex.afiefabd.com` |
 | [`packages/domain`](packages/domain) | The vocabulary, as types and functions |
-| [`packages/ui`](packages/ui) | The design system and every component |
+| [`packages/ui`](packages/ui) | The design system: tokens, fonts, theme script and artwork |
 
-Each has its own README. The one hard rule is that the Dictionary and Answer
-Pool belong to `apps/api` and must stay there (ADR 0003).
+Each has its own README. The one hard rule is that the Dictionary and Answer Pool stay on
+the server (ADR 0003).

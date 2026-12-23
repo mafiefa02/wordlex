@@ -1,4 +1,4 @@
-import type { Mark } from "./mark";
+import type { Mark } from "./mark.ts";
 
 /**
  * Scores one Guess against the Answer, one Mark per Tile.

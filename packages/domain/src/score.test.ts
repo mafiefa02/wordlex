@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { score } from "./score";
+import { describe, expect, it } from "vite-plus/test";
+import { score } from "./score.ts";
 
 describe("score", () => {
   it("marks every Tile exact when the Guess is the Answer", () => {
