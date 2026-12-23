@@ -16,5 +16,8 @@ four language hues were validated for both themes in ADR 0014 — change them wi
 contrast numbers in hand, not by eye. The three Marks (`exact`, `present`,
 `absent`) are stepped by lightness so they survive greyscale.
 
-Theme follows the operating system with no JavaScript; `data-theme` on `<html>`
-overrides it. The dark palette is written twice — the two blocks must stay in step.
+Dark is the default in both apps: each renders `<html data-theme="dark">`. The
+toggle on the landing page saves the choice in a cookie, and an inline script
+from `src/lib/theme.ts` applies it before first paint.
+
+The dark palette is written twice — the two blocks must stay in step.

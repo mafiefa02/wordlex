@@ -12,6 +12,8 @@ pnpm install
 docker compose up -d --wait
 cp apps/api/.env.example apps/api/.env
 #   fill in the two secrets and the Google OAuth client — apps/api/README.md says how
+cp apps/play/.env.example apps/play/.env
+cp apps/landing/.env.example apps/landing/.env
 pnpm --filter @wordlex/api db:migrate
 pnpm --filter @wordlex/api db:seed
 pnpm dev
