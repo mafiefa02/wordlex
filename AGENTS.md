@@ -43,16 +43,20 @@ Read what your task touches, not all of it.
   the row they create, so a retry cannot spend a second Guess or start a second Game. On
   starting a Game that key is a credential. Read ADR 0024 before you touch it. Marking Badges
   as seen takes no key, because repeating it changes nothing.
+- The board, the Account, and anything else of one Player are read in the browser, never in a server
+  render (ADR 0031).
 - Google is the only way to sign in (ADR 0025). Signing in mints the `player` row
   and carries over today's Games only (ADR 0027).
 - A server answer lives in an Effect UI query and nowhere else. Do not copy one into a Model
   (ADR 0031).
-- The server reads its environment with Effect `Config`. Declare each variable in
-  `.env.example`.
+- The server reads its environment with Effect `Config`. A `VITE_` variable is built into the
+  browser's code, so it can hold no secret. Declare each variable in `.env.example`.
 - Queries are SQL through `effect/sql`. Look up the session with `transactAsPlayer`, never inside
   an open transaction (ADR 0006).
 - A migration is a handwritten `migrations/NNNN_name.sql`. Never edit one that has run (ADR 0032).
 - Before a PR that changes how a Game starts or a Guess is spent, run the `verify-play-writes`
+  skill.
+- Before a PR that changes what a Player sees or presses, drive the built app with the `verify-play`
   skill.
 
 ## `apps/landing`
@@ -74,7 +78,8 @@ without Effect.
   the `db-test` container. Example: `apps/play/src/server/StartGame.test.ts`.
 - `*.story.test.ts` for what a message does to a component's Model.
 - `*.scene.test.ts` for what a Player sees and can press. Example:
-  `apps/play/src/pages/HomePage.scene.test.ts`.
+  `apps/play/src/game/Game.scene.test.ts`.
+- `*.play.test.ts` for the few cases that need real Commands and queries under the component.
 
 ## Checks
 

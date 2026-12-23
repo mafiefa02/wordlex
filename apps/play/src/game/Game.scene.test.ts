@@ -1,0 +1,213 @@
+import { wordlexDay } from "@wordlex/domain/day";
+import { assert, describe, it, vi } from "@effect/vitest";
+import { Effect } from "effect";
+import { Component } from "effect/ui";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
+import type { Board } from "#api/Api";
+import {
+  Game,
+  GameMessage,
+  KeepBoard,
+  ReadBoardAgain,
+  SendGuess,
+  WaitForReveal,
+  WaitForShake,
+  WaitWithNote,
+} from "./Game.ts";
+import { ResultSheet, ResultSheetEvents } from "./ResultSheet.ts";
+import { Trouble } from "./Trouble.ts";
+
+const track = { language: "en", length: 5 } as const;
+const day = wordlexDay();
+const empty: Board = { day, status: "playing", guesses: [] };
+const creak = {
+  word: "creak",
+  marks: ["absent", "absent", "present", "exact", "absent"],
+} satisfies Board["guesses"][number];
+
+const alert = HtmlLocator.role("alert");
+const button = (name: string) => HtmlLocator.role("button", { name });
+
+const open = Effect.fnUntraced(function* (board: Board, popupOpen = false) {
+  const scene = yield* HtmlScene.make(Game, { track, popupOpen });
+  return scene.loaded("board", board);
+});
+type OpenGame = Effect.Success<ReturnType<typeof open>>;
+
+const press = (scene: OpenGame, ...keys: ReadonlyArray<string>) => {
+  for (const key of keys) scene.fireDocument("keydown", { key });
+  return scene;
+};
+/** The letters typed into the row that has not been sent. */
+const typed = (scene: OpenGame) =>
+  scene.all(Locator.attr("data-filled")).map(Locator.textOf).join("");
+
+describe("Game", () => {
+  it.effect("holds the keyboard back until there is a board", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Game, { track, popupOpen: false });
+      scene
+        .expect(Locator.attr("data-blank"))
+        .toHaveCount(30)
+        .expect(Locator.attr("inert"))
+        .toExist()
+        .loaded("board", empty)
+        .expect(Locator.attr("data-blank"))
+        .toHaveCount(0)
+        .expect(Locator.attr("inert"))
+        .toBeAbsent()
+        .expect(Locator.text("Type to start."))
+        .toExist();
+    }),
+  );
+
+  it.effect("types, deletes and sends from the keys on the screen", () =>
+    Effect.gen(function* () {
+      const scene = yield* open(empty);
+      for (const letter of "CREAM") scene.click(button(letter));
+      scene.click(button("Delete")).click(button("K"));
+      assert.strictEqual(typed(scene), "CREAK");
+      scene
+        .click(button("ENTER"))
+        .expectExact(SendGuess.make({ track, word: "CREAK", day }))
+        .resolve(SendGuess, GameMessage.LostGuess())
+        .expect(alert)
+        .toHaveText(/Could not send that Guess\..*Press Enter to try again\./);
+    }),
+  );
+
+  it.effect("types, deletes and sends from a physical keyboard", () =>
+    Effect.gen(function* () {
+      const scene = press(yield* open(empty), ..."cream", "Backspace", "K");
+      assert.strictEqual(typed(scene), "CREAK");
+      press(scene, "Enter")
+        .expectExact(SendGuess.make({ track, word: "CREAK", day }))
+        .resolve(SendGuess, GameMessage.LostGuess());
+    }),
+  );
+
+  it.effect("leaves shortcuts alone, and every key while a popup is open", () =>
+    Effect.gen(function* () {
+      const scene = yield* open(empty);
+      scene
+        .fireDocument("keydown", { key: "1" })
+        .expectIgnored()
+        .fireDocument("keydown", { key: "r", meta: true })
+        .expectIgnored()
+        .fireDocument("keydown", { key: "a", ctrl: true })
+        .expectIgnored();
+
+      const behind = yield* open(empty, true);
+      for (const key of ["a", "Backspace", "Enter", "Escape"]) {
+        behind.fireDocument("keydown", { key }).expectIgnored();
+      }
+    }),
+  );
+
+  it.effect("leaves Enter to the button or link that has focus", () =>
+    Effect.gen(function* () {
+      const scene = press(yield* open(empty), ..."creak");
+      vi.stubGlobal("document", { activeElement: { closest: () => ({}) } });
+      scene.fireDocument("keydown", { key: "Enter" }).expectIgnored();
+      vi.unstubAllGlobals();
+      press(scene, "Enter").resolve(SendGuess, GameMessage.LostGuess());
+    }),
+  );
+
+  it.effect("colours a key only once the row that earned its Mark has turned", () =>
+    Effect.gen(function* () {
+      const game: Board = { ...empty, guesses: [creak] };
+      const scene = press(yield* open(empty), ..."creak", "Enter")
+        .resolve(SendGuess, GameMessage.ScoredGuess({ game }))
+        .resolve(KeepBoard, Component.noop)
+        .loaded("board", game);
+      scene
+        .expect(HtmlLocator.label("E, present"))
+        .toHaveText("E")
+        .expect(button("E"))
+        .toHaveAttribute("data-mark", false)
+        .resolve(WaitForReveal, GameMessage.CompletedReveal())
+        .expect(button("E"))
+        .toHaveAttribute("data-mark", "present")
+        .expect(button("A"))
+        .toHaveAttribute("data-mark", "exact");
+    }),
+  );
+
+  it.effect("says that a word is unknown, and keeps the row", () =>
+    Effect.gen(function* () {
+      const scene = press(yield* open(empty), ..."zzzzz", "Enter")
+        .resolve(SendGuess, GameMessage.RefusedUnknownWord({ game: empty }))
+        .resolve(KeepBoard, Component.noop)
+        .expect(HtmlLocator.role("status"))
+        .toHaveText("Not in our Dictionary yet. Noted.");
+      assert.strictEqual(typed(scene), "ZZZZZ");
+      scene
+        .resolve(WaitForShake, GameMessage.CompletedShake())
+        .resolve(WaitWithNote, GameMessage.CompletedWaitWithNote())
+        .expect(HtmlLocator.role("status"))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("says when the board could not be read, and reads it again on request", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Game, { track, popupOpen: false });
+      scene
+        .loadFailed("board", new Trouble({ reason: "Unreachable" }))
+        .expect(alert)
+        .toHaveText("Could not reach the game.")
+        .click(button("Try again"))
+        .expectExact(ReadBoardAgain.make({ track }))
+        .resolve(ReadBoardAgain, Component.noop)
+        .loaded("board", empty)
+        .expect(alert)
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("offers another Track, and no retry, when this one has no words", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Game, { track, popupOpen: false });
+      scene
+        .loadFailed("board", new Trouble({ reason: "TrackUnavailable" }))
+        .expect(alert)
+        .toHaveText("No words for this Track yet.")
+        .expect(Locator.text("Pick another Track above."))
+        .toExist()
+        .expect(button("Try again"))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("keeps the board that a failed read stands behind", () =>
+    Effect.gen(function* () {
+      const scene = yield* open({ ...empty, guesses: [creak] });
+      scene
+        .loadFailed("board", new Trouble({ reason: "Unreachable" }))
+        .expect(HtmlLocator.label("C, absent"))
+        .toExist()
+        .expect(alert)
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("opens a finished Game on its board, with the result a press away", () =>
+    Effect.gen(function* () {
+      const scene = yield* open({ ...empty, status: "won", guesses: [creak] });
+      scene
+        .expect(Locator.attr("inert"))
+        .toBeAbsent()
+        .click(button("See result"))
+        // The board behind the sheet takes no press and no focus.
+        .expect(Locator.attr("inert"))
+        .toExist()
+        .childEmit(ResultSheet, ResultSheetEvents.RequestedClose())
+        .expect(Locator.attr("inert"))
+        .toBeAbsent()
+        .click(button("See result"));
+      press(scene, "Escape").expect(button("See result")).toExist();
+    }),
+  );
+});

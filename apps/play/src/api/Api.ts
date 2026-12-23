@@ -5,7 +5,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effec
 
 const Language = Schema.Literals(LANGUAGES);
 const Length = Schema.Literals(LENGTHS);
-const Track = Schema.Struct({ language: Language, length: Length });
+export const Track = Schema.Struct({ language: Language, length: Length });
 const GameStatus = Schema.Literals(["playing", "won", "lost", "abandoned"]);
 
 /** Today's Daily on one Track, and where this Player stands on it. */
@@ -88,7 +88,7 @@ export const History = Schema.Struct({
   ),
 });
 
-export const Health = Schema.Struct({ ok: Schema.Literal(true), day: Schema.String });
+const Health = Schema.Struct({ ok: Schema.Literal(true), day: Schema.String });
 
 /** Every success is `{ data }` (ADR 0023). */
 const data = <Data extends Schema.Constraint>(schema: Data) => Schema.Struct({ data: schema });
@@ -119,7 +119,7 @@ export const MalformedWord = failure("MALFORMED_WORD", 400);
 export const IdempotencyKeyRequired = failure("IDEMPOTENCY_KEY_REQUIRED", 400);
 /** The body could not be read at all, such as malformed JSON. */
 export const RequestRejected = failure("REQUEST_REJECTED", 400);
-/** There is no Game to add a Guess to. Press Play, but never do it for the Player (ADR 0022). */
+/** There is no Game to add a Guess to. `game.start` makes one, once the Player asks to play (ADR 0022). */
 export const NoGameToken = failure("NO_GAME_TOKEN", 401);
 export const NotSignedIn = failure("NOT_SIGNED_IN", 401);
 export const OriginNotAllowed = failure("ORIGIN_NOT_ALLOWED", 403);

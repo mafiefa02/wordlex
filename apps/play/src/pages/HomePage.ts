@@ -1,49 +1,55 @@
-import { Effect, Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Head, UiSchema } from "effect/ui";
+import { wordlexDay } from "@wordlex/domain/day";
+import { Schema } from "effect";
+import { Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { GetHealth } from "#queries/GetHealth";
+import { AccountControl } from "#account/AccountControl";
+import { Track } from "#api/Api";
+import { Logo } from "#components/Logo";
+import { HUE, TrackBar } from "#components/TrackBar";
+import { Game } from "#game/Game";
+import { SITE_URL } from "#site";
 
 const HomePageMessage = UiSchema.TaggedEnum({
-  ClickedCheckAgain: {},
+  ChangedTrack: { day: Schema.String },
+  ToggledAccountPopup: { open: Schema.Boolean },
 });
 
-export const RefetchHealth = Command.make("play/RefetchHealth", { args: {} }, () =>
-  Effect.as(GetHealth.invalidate(), Component.noop),
-);
-
-/** A placeholder. It proves that one page renders on the server and calls the API. */
 export const HomePage = Html.component({
   name: "HomePage",
-  props: Schema.Struct({}),
-  model: Schema.Struct({}),
+  props: Schema.Struct({ track: Track }),
+  model: Schema.Struct({ day: Schema.String, popupOpen: Schema.Boolean }),
   message: HomePageMessage,
-  queries: {
-    health: { query: GetHealth, args: () => ({}) },
-  },
 }).make({
-  init: () => ({}),
+  init: () => ({ day: wordlexDay(), popupOpen: false }),
+  onPropsChange: () => HomePageMessage.ChangedTrack({ day: wordlexDay() }),
   update: {
-    ClickedCheckAgain: ($) => $.run(RefetchHealth.make({})),
+    ChangedTrack: ($, { day }) => $.evolve({ day }),
+    ToggledAccountPopup: ($, { open }) => $.evolve({ popupOpen: open }),
   },
-  head: () => [Head.title("Play")],
-  view: (h) =>
-    h.main
-      .class("mx-auto flex min-h-svh max-w-md flex-col items-start justify-center gap-4 p-6")
-      .children(
-        h.h1.class("text-2xl font-semibold").children("WordleX"),
-        AsyncResult.match(h.queries.health, {
-          onInitial: () => h.p.attr("role", "status").children("Checking the API…"),
-          onFailure: () => h.p.attr("role", "alert").children("The API did not answer."),
-          onSuccess: ({ value }) =>
-            h.p
-              .attr("role", "status")
-              .children("Today is ", h.span.class("font-mono").children(value.day), "."),
-        }),
-        h.button
-          .attr("type", "button")
-          .class("rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground")
-          .on("click", HomePageMessage.ClickedCheckAgain())
-          .children("Check again"),
-      ),
+  head: () => [Head.title("WordleX")],
+  view: (h, { day, popupOpen }) => {
+    const { track } = h.props;
+    return h.div.class("flex h-dvh flex-col", HUE[track.language]).children(
+      h.header
+        .class("flex items-center justify-between gap-3 border-b border-border px-4 py-2")
+        .children(
+          h.a
+            .attrs({ href: SITE_URL, "aria-label": "WordleX home" })
+            .class("rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50")
+            .children(Logo(h, 22)),
+          h.div.class("flex items-center gap-3").children(
+            h.span.class("text-xs text-muted-foreground tabular-nums").children(day),
+            AccountControl(h, {
+              props: { open: popupOpen },
+              onEmit: {
+                ToggledPopup: ({ open }) => HomePageMessage.ToggledAccountPopup({ open }),
+              },
+            }),
+          ),
+        ),
+      TrackBar(h, track),
+      // Keyed by Track, so that another Track is a new screen with nothing typed and no sheet.
+      Game(h, { key: `${track.language}-${track.length}`, props: { track, popupOpen } }),
+    );
+  },
 });
