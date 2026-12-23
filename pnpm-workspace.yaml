@@ -23,6 +23,7 @@ minimumReleaseAgeExclude:
   - "@effect/platform-node@4.2.2"
   - "@effect/vitest@4.2.2"
   - effect@4.2.2
+  - "@effect/sql-pg@4.2.2"
 
 overrides:
   # One Vite for the whole workspace: Astro and the Tailwind plugin would each bring their own.

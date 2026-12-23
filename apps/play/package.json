@@ -9,12 +9,17 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
-    "start": "NODE_ENV=production node --env-file-if-exists=.env scripts/start.ts"
+    "start": "NODE_ENV=production node --env-file-if-exists=.env scripts/start.ts",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed-words.ts"
   },
   "dependencies": {
+    "@effect/sql-pg": "4.2.2",
     "@wordlex/domain": "workspace:*",
     "@wordlex/ui": "workspace:*",
-    "effect": "catalog:"
+    "better-auth": "1.7.1",
+    "effect": "catalog:",
+    "kysely": "0.29.10"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
