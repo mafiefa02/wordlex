@@ -109,12 +109,13 @@ that expires at rollover. Losing it loses the Game.
 
 - `game.player_id` is null for these Games. Review queries use that null to treat
   anonymous evidence as weaker.
-- `POST /guess` without a token is a 401 and never starts a Game. Otherwise clearing
+- `POST /api/guess` without a token is a 401 and never starts a Game. Otherwise clearing
   a cookie would restart the day unnoticed.
 - A token never opens a Game that belongs to someone else's Player, because signing out
   leaves tokens behind.
-- Every write needs an allowlisted `Origin`. CORS does not stop a cross-site form POST,
-  and one to `/game` would overwrite a visitor's token.
+- Every write needs this app's own `Origin`, which is the origin of `BETTER_AUTH_URL`. A browser
+  sends a cross-site form POST without asking, and one to `/api/game` would overwrite a
+  visitor's token.
 
 ### 0026: What a Streak counts, and when a Game counts
 
@@ -138,8 +139,15 @@ renders the game and answers `/api/*`, so the browser never makes a cross-origin
 two deploy separately. Cookies that both need are set on `wordlex.afiefabd.com`, so both must
 stay under it. Do not widen them to `afiefabd.com`, which would send them to unrelated sites.
 
+Only the game reads the session cookie, but it stays on `wordlex.afiefabd.com` as well, through
+`AUTH_COOKIE_DOMAIN`. The old API set it there. If the variable went away, signing out would leave
+the old cookie in the browser. Browsers send the older of two cookies first and the sign-in
+library reads the first one, so that Player could not sign in again.
+
 The play server is pinned to Singapore. It reaches Postgres through Supavisor in transaction
-mode, which cannot keep prepared statements, so the client sets `prepare: false`.
+mode, which cannot keep prepared statements, so the client sets `prepare: false`. A request
+never holds two connections: it looks up the session before its transaction opens. Otherwise
+enough requests at once would each hold one and wait for another forever.
 
 ### 0010: No rate limit on our own routes
 
@@ -155,7 +163,7 @@ each server instance otherwise keeps its own count. **That is not configured yet
 
 `error.code` is the contract, and `error.message` may be reworded at any time. The
 status code alone is too coarse: a malformed body and a malformed word are both a 400.
-Unknown routes, uncaught errors and `/health` use the same shape. `POST /game` returns
+Unknown routes, uncaught errors and `/api/health` use the same shape. `POST /api/game` returns
 200 even when it creates a Game, so that callers cannot depend on which one happened.
 
 ### 0024: Writes carry an Idempotency-Key
@@ -163,15 +171,18 @@ Unknown routes, uncaught errors and `/health` use the same shape. `POST /game` r
 After a timeout, a client cannot know whether its Guess was counted. The key makes a
 retry safe. It names one intent, so every retry of that intent reuses it.
 
-- **On `POST /game` the key is a credential.** Whoever holds it gets the Game token. It
+- **On `POST /api/game` the key is a credential.** Whoever holds it gets the Game token. It
   must be a random uuid. A readable key such as `start:en:5` would hand one Player's
   Game to everyone else on that Track.
 - For an anonymous start, a key whose Game already has Guesses is refused with a 422.
-- `POST /guess` checks the key before the Game's status. Otherwise a retry of the
+- `POST /api/guess` checks the key before the Game's status. Otherwise a retry of the
   winning Guess would answer `GAME_OVER`.
 - The same key with a different word is a 422.
 - A replay returns the board as it is now, not a copy of the first response.
 - An Unknown Word records no key, because it spends no row.
+
+The `verify-play-writes` skill checks these rules in every order that requests can overlap. Run
+it before you change them.
 
 ### 0025: Google is the only way to sign in
 
@@ -181,6 +192,29 @@ linking. Anyone without a Google account can still play anonymously.
 A signed-in Player's Game is found by who they are, not by the token they hold.
 Deleting an Account needs a session under five minutes old, because signing in again is
 the only confirmation available.
+
+better-auth is pinned to 1.7.1. From 1.7.3 it no longer writes `account.issuer`, which is
+`NOT NULL` in our tables, so every first sign-in would fail. An upgrade needs a migration that
+drops that constraint first.
+
+### 0032: SQL through Effect, and no Drizzle
+
+Queries are SQL in `effect/sql`, on the `@effect/sql-pg` driver. Only Drizzle 1.0 has an Effect
+driver, and it refuses to read the migration folder that production was built from. The sign-in
+library cannot use that driver either, so Drizzle would have meant a second connection pool.
+
+`pnpm db:migrate` runs the files in `apps/play/migrations` with Effect's own migrator, which
+records them in `effect_sql_migrations`. A new migration is a handwritten `NNNN_name.sql` with the
+next number.
+
+- **Never edit a file that has run.** The old API applied the first eight with Drizzle, and
+  recorded a hash of each. The first `db:migrate` on such a database compares those hashes with
+  the files, and records the files as applied instead of running them again. One difference stops
+  it before it writes anything.
+- `drizzle.__drizzle_migrations` stays in production as the record of what happened. Nothing
+  writes to it.
+- `kysely` is here for the sign-in library alone, which builds its queries with it. It runs on
+  the app's own connections.
 
 ## The interface
 

@@ -34,8 +34,9 @@ runner, formatter, linter and Git hooks. The repo installs its own copy, so you 
 global one. If you have one, `vp run check` is the same as `pnpm check`.
 
 `docker compose up -d --wait` starts two Postgres containers on Supabase's image, so
-`pg_cron` is the same one production has (ADR 0019). `db` on 5432 is for development.
-`db-test` on 5433 is for tests, and starts empty every time. Nothing connects to them yet.
+`pg_cron` is the same one production has (ADR 0019). `db` on 5432 is for development, and
+`db-test` on 5433 is for tests. `pnpm test` needs `db-test`, which every worktree shares.
+[`apps/play`](apps/play) says how to fill the development database.
 
 ## Layout
 

@@ -1,17 +1,38 @@
-import { wordlexDay } from "@wordlex/domain/day";
-import { DateTime, Effect, Layer } from "effect";
-import { HttpServer } from "effect/http";
+import { Layer } from "effect";
+import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "#api/Api";
+import {
+  ApiBoundary,
+  RequestDecodingLive,
+  UnknownRoute,
+  UnsupportedBody,
+} from "#server/ApiBoundary";
+import { Auth, AuthRoutes } from "#server/Auth";
+import { DailyLive } from "#server/DailyHandlers";
+import { Database } from "#server/Database";
+import { GameLive } from "#server/GameHandlers";
+import { GameTokens } from "#server/GameTokens";
+import { HealthLive } from "#server/HealthHandlers";
+import { MeLive } from "#server/MeHandlers";
 
-export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
-  handlers.handle("check", () =>
-    Effect.map(DateTime.nowAsDate, (now) => ({
-      data: { ok: true as const, day: wordlexDay(now) },
-    })),
-  ),
+const Handlers = Layer.mergeAll(HealthLive, DailyLive, GameLive, MeLive).pipe(
+  Layer.provideMerge(RequestDecodingLive),
 );
 
-export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([HealthLive, HttpServer.layerServices]),
+const Services = Auth.layer.pipe(
+  Layer.provideMerge(GameTokens.layer),
+  Layer.provideMerge(Database),
+);
+
+/** Everything under `/api`. It does not start without its whole environment. */
+export const ApiLive = Layer.mergeAll(
+  HttpApiBuilder.layer(Api).pipe(Layer.provide([Handlers, UnsupportedBody])),
+  AuthRoutes,
+  UnknownRoute,
+).pipe(
+  Layer.provide(ApiBoundary),
+  // Shared by every request, so nothing in here may belong to one Player.
+  HttpRouter.provideRequest(Services),
+  Layer.provide([Services, HttpServer.layerServices]),
 );

@@ -49,6 +49,11 @@ Read what your task touches, not all of it.
   (ADR 0031).
 - The server reads its environment with Effect `Config`. Declare each variable in
   `.env.example`.
+- Queries are SQL through `effect/sql`. Look up the session with `transactAsPlayer`, never inside
+  an open transaction (ADR 0006).
+- A migration is a handwritten `migrations/NNNN_name.sql`. Never edit one that has run (ADR 0032).
+- Before a PR that changes how a Game starts or a Guess is spent, run the `verify-play-writes`
+  skill.
 
 ## `apps/landing`
 
@@ -65,8 +70,8 @@ Read what your task touches, not all of it.
 Tests sit beside the code and import from `@effect/vitest`, or `vite-plus/test` in a package
 without Effect.
 
-- `*.test.ts` for logic and for endpoints, through `HttpApiTest`. Example:
-  `apps/play/src/server/ApiLive.test.ts`.
+- `*.test.ts` for logic, and for endpoints through `describeApi`, which runs the real API against
+  the `db-test` container. Example: `apps/play/src/server/StartGame.test.ts`.
 - `*.story.test.ts` for what a message does to a component's Model.
 - `*.scene.test.ts` for what a Player sees and can press. Example:
   `apps/play/src/pages/HomePage.scene.test.ts`.
