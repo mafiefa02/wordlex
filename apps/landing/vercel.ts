@@ -8,4 +8,6 @@ export const config: VercelConfig = {
     "npm install -g vite-plus && vp exec -w -- env pnpm_config_store_dir=.pnpm-store vp install --filter '@wordlex/landing...'",
   buildCommand: "vp run --filter @wordlex/landing build",
   outputDirectory: "dist",
+  // `/privacy/` redirects to `/privacy`, its canonical address.
+  trailingSlash: false,
 };

@@ -1,0 +1,14 @@
+---
+import { PLAY_URL } from "astro:env/server";
+import Button from "./Button.astro";
+import Logo from "./Logo.astro";
+---
+
+<header class="sticky top-0 z-5 border-b border-border bg-background/80 backdrop-blur-md">
+  <div class="mx-auto flex h-16 max-w-[960px] items-center justify-between gap-4 px-6">
+    <a href="/" aria-label="WordleX home">
+      <Logo size={26} />
+    </a>
+    <Button href={PLAY_URL}>Play today</Button>
+  </div>
+</header>

@@ -7,7 +7,7 @@ rather than one per app (ADR 0016).
 |---|---|
 | `@wordlex/ui/globals.css` | Tailwind, the Geist fonts, the colour and type tokens |
 | `@wordlex/ui/theme` | The script that applies a saved theme before first paint |
-| `@wordlex/ui/assets/*` | Favicons, the logo mark, and the GitHub and LinkedIn icons |
+| `@wordlex/ui/assets/*` | Favicons, the logo mark, and the interface icons (from Lucide, apart from GitHub and LinkedIn) |
 
 The neutrals, the green ramp and the four language hues in `src/styles/globals.css` were
 validated for both themes in ADR 0014. Change them with contrast numbers in hand, not by eye.

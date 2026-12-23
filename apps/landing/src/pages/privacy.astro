@@ -1,0 +1,92 @@
+---
+import LegalSection from "../components/LegalSection.astro";
+import { PRIVACY_UPDATED } from "../legal.ts";
+import LegalLayout from "../layouts/LegalLayout.astro";
+---
+
+<LegalLayout
+  title="Privacy"
+  description="What WordleX stores, who else sees it, and how to have it removed."
+  updated={PRIVACY_UPDATED}
+>
+  <LegalSection>
+    <p>
+      WordleX is a daily word game. There are no analytics, no advertising, no third party trackers,
+      and nothing is sold or shared. This page says exactly what is stored.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Playing without an account">
+    <p>
+      Each Track you open sets one signed, <code>httpOnly</code> cookie named{" "}
+      <code>wordlex_game_&lt;language&gt;_&lt;length&gt;</code>, holding an opaque Game id. It
+      expires when that WordleX Day ends. There are at most twelve, and they are the only thing that
+      identifies you.
+    </p>
+    <p>
+      We keep a record of each Game and each Guess &mdash; the words typed and when. Words you type
+      that are not in our Dictionary are recorded too, so a speaker can review them and add the ones
+      we are missing.
+    </p>
+    <p class="text-foreground">
+      No name, no email address, no account, and no advertising or analytics identifier.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Signing in with Google">
+    <p>
+      From Google we receive your name, email address and profile image URL. The scopes we ask for
+      are <code>openid</code>, <code>email</code> and <code>profile</code> and nothing else &mdash;
+      we never read Gmail, Drive, contacts, or anything beyond basic profile. The OAuth tokens for
+      that connection are stored on our server.
+    </p>
+    <p>
+      Each session records its IP address and browser user-agent string, along with the session
+      token and its expiry. Signing in also stores your Games, Guesses, Badges and reviewed-word
+      contributions against your Account rather than against a cookie.
+    </p>
+    <p>
+      One session cookie is set, <code>httpOnly</code> and <code>Secure</code>, scoped so that
+      signing in once covers the whole site. There are no tracking, advertising or analytics
+      cookies.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Who else sees it">
+    <p>
+      Google, only for sign-in. Vercel, for hosting in Singapore, plus ordinary request logs.
+      Supabase, for the database, in <code>ap-southeast-1</code> (Singapore).
+    </p>
+    <p class="text-foreground">
+      Nobody else. No analytics, no error tracker, no ad network, and nothing sold or shared. Your
+      data lives in Singapore.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Deleting your Account">
+    <p>
+      Deleting removes the Google connection, the name, the email address, the profile image and
+      every session. The gameplay history stays in the database, unlinked from any person and
+      unreachable &mdash; signing in again with the same Google account starts over at zero. We
+      would rather say that plainly than claim everything is erased, because it is not.
+    </p>
+    <p>
+      There is no delete button in the interface yet. To have an Account deleted, write to{" "}
+      <a
+        class="text-foreground underline underline-offset-2"
+        href="mailto:mafiefa.business@gmail.com"
+      >
+        mafiefa.business@gmail.com
+      </a>
+      .
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Children">
+    <p>WordleX is not directed at children and we do not knowingly collect data from them.</p>
+  </LegalSection>
+
+  <LegalSection title="Changes">
+    <p>If this policy changes, the new version appears on this page with a new date above.</p>
+  </LegalSection>
+</LegalLayout>
