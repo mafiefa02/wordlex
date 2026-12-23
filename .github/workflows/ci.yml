@@ -36,6 +36,7 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
+      - run: docker compose up -d --wait db-test
       - run: vp run test
 
   build:
