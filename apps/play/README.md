@@ -1,7 +1,6 @@
 # @wordlex/play
 
 The game and its API: one Effect 4 server that renders Effect UI pages and answers `/api/*`.
-The API is complete. The pages are still a placeholder.
 
 | Path | What it is |
 |---|---|
@@ -9,16 +8,38 @@ The API is complete. The pages are still a placeholder.
 | `src/entry.client.ts` | Hydrates the page in the browser |
 | `src/routes.ts`, `src/App.ts` | The typed routes, and the root that picks a page |
 | `src/pages/` | One component per page |
-| `src/queries/` | Server data that components read |
+| `src/game/` | The board, the keyboards, the result sheet, sharing, and the queries behind them |
+| `src/account/` | Signing in and out, and the Account menu |
+| `src/components/` | What several parts share: the logo, the Track bar, the button's look |
+| `src/styles.css` | Every keyframe of the board's motion |
 | `src/api/` | The API contract and the typed client. The browser imports these. |
 | `src/server/` | Handlers and everything else the browser must never import (ADR 0003) |
 | `migrations/` | The database, as SQL files that run in order |
 
 `#api/Api` in an import means `src/api/Api.ts`.
 
-A page calls the API through the same client on both sides. In the browser that is a fetch. During
-a server render, `src/server/InProcessHttpClient.ts` hands the request straight to the router. That
-request carries no cookies, so a server render sees an anonymous Player with no Game.
+## The page
+
+There is one page, `/`. The Track is in its URL, as `/?lang=jv&length=7`, so every pill in the Track
+bar is a link. A value that is not a language or a length falls back by itself: `?lang=jv&length=99`
+opens Javanese with 5 Tiles. A half that is the default, `en` or `5`, is left out of the links.
+
+**The server renders the shell, and the browser asks for the board.** The header, the Track bar, and
+an empty board of the right shape are in the HTML. A render carries no cookies, so it cannot know
+whose board to draw. A reload shows the last board at once, from the browser's storage: see
+[The saved board](../../docs/board-offline-cache-design.md).
+
+**The first Enter starts the Game.** Typing needs no Game. The first Guess gets `NO_GAME_TOKEN`, so
+the page starts a Game and sends the same Guess again, with the same `Idempotency-Key` (ADR 0022).
+`src/game/Guesses.ts` does this, and holds every key. A Guess that gets no answer keeps its key, so the
+next Enter cannot spend a second row (ADR 0024).
+
+**A Guess outlives its screen.** A Player who opens another Track while a Guess is out still spent
+it. `SendGuess` lets the request finish, and has the board read again if they came back.
+
+**Motion is in CSS, and `src/game/Game.ts` waits for it.** The durations are in both places. Every
+animation runs once, except the wave of a row whose Guess is out. All of it is off for a Player who
+asked for less motion.
 
 ## Run it for the first time
 
@@ -85,6 +106,9 @@ pg_cron installs into one database per server, the one that `docker-compose.yml`
 
 ## Tests
 
+The tests of the page need nothing: `pnpm exec vp test run apps/play/src/game`. The tests of the API
+need the test database:
+
 ```sh
 docker compose up -d --wait db-test
 pnpm exec vp test run apps/play/src/server
@@ -93,6 +117,10 @@ pnpm exec vp test run apps/play/src/server
 They run the real API against a real Postgres, and empty its tables before each case. The address
 is fixed in `src/server/testing/TestServer.ts`, so no variable in your shell can point them at the
 database you develop against. A lock makes the files take turns on it.
+
+To play the built app in a browser, with a database of its own, use the `verify-play` skill. To sign
+in on your own development server without Google, run
+`pnpm --filter @wordlex/play db:session` and set the cookie it prints.
 
 ## Build
 

@@ -111,6 +111,11 @@ that expires at rollover. Losing it loses the Game.
   anonymous evidence as weaker.
 - `POST /api/guess` without a token is a 401 and never starts a Game. Otherwise clearing
   a cookie would restart the day unnoticed.
+- The page answers that 401 by starting the Game and sending the same Guess again. Pressing
+  Enter on a full row is how a Player asks to play, so there is no Play button. It does this only
+  for a board of the current WordleX Day. It keeps one start key per Daily for the visit, so a cookie
+  cleared later in the visit that started the Game gets a 422, not a second Game. Do not start a Game when a page
+  opens: a Game with no Guess is Abandoned and pollutes the Solve Rate (0012).
 - A token never opens a Game that belongs to someone else's Player, because signing out
   leaves tokens behind.
 - Every write needs this app's own `Origin`, which is the origin of `BETTER_AUTH_URL`. A browser
@@ -246,6 +251,15 @@ and a board that arrives mid-reveal would replace the Tiles during the animation
 refetches when the tab is shown again or the network returns, so a board query must set
 `refetchOnVisibility` and `refetchOnConnectivity` to `false`.
 
-`layerHttp` builds a page's services once and shares them between requests. Anything that
-belongs to one Player must be provided per request instead, with `HtmlServer.renderToHtml`,
-so that one Player's board can never reach another.
+A Guess comes back with its board, and a Command of its own, `KeepBoard`, puts that board into
+the query. The Command that sends the Guess must not declare the query. Effect UI reads again
+every query that a Command declares when it ends without a value for it, and a lost Guess ends
+that way.
+
+The last board is saved in the browser as a start for the next visit, never as the truth.
+[The saved board](board-offline-cache-design.md) says how.
+
+`layerHttp` builds a page's services once and shares them between requests. So no page may render
+anything that belongs to one Player. The board and the Account set `server: false`, and the browser
+asks for them. To render one Player's data on the server, provide the services per request with
+`HtmlServer.renderToHtml` instead.

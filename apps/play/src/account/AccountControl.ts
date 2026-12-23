@@ -210,7 +210,7 @@ const signInDialog = AccountControlDef.fragment((h, model: typeof AccountControl
                       "aria-hidden": "true",
                     })
                     .class("size-4")
-                    .children(h.path.attr("d", "M18 6 6 18M6 6l12 12")),
+                    .children(h.path.attr("d", "M18 6 6 18"), h.path.attr("d", "m6 6 12 12")),
                   h.span.class("sr-only").children("Close"),
                 ),
             ),

@@ -1,39 +1,49 @@
-# Board offline cache design
+# The saved board
 
-## Purpose
+`apps/play` keeps the last board of each Track in the browser. When a Player opens the page again,
+that board shows at once, while the API is asked for the real one. It makes a reload look instant. It
+does not make the game work offline: a Guess still needs the API.
 
-Make the current board appear immediately after `apps/play` is reopened or
-reloaded, while the API reads the authoritative board straight away.
+## What is saved
 
-## Design
+`GetBoard` is the Effect UI query that holds a board. It has `persist: true`, and
+`src/game/BoardSnapshots.ts` gives Effect UI's `QueryPersistence` the browser's `localStorage`. Each
+board that the API returns is saved, from a read or from a Guess.
 
-Each Track has a small, versioned `localStorage` snapshot containing only the
-last API-returned Board and diagnostic save time. A snapshot is valid only for
-the current WordleX Day. It is supplied as stale TanStack Query `initialData`,
-so every mount still reads the board from the API and replaces the snapshot
-when needed.
+One Schema in `src/game/GetBoard.ts` decides what reaches the disk and what comes back:
 
-Board reads and authoritative Guess responses save both the query cache and the
-Track snapshot. No Answer, typed Tiles, Game tokens, idempotency keys, Account
-data, errors, or animation state are persisted.
+- **It leaves out the Answer.** The API sends the Answer as soon as a Game ends, but a lost board
+  keeps it from the Player until rollover. In storage it would be readable for hours before that.
+- **It refuses a board whose WordleX Day is over.** The refused entry is deleted.
 
-The Answer is the one field the API does send and the snapshot drops. A lost
-board is not shown its Answer until the WordleX Day is over, and storage is
-readable long before that. A successful mount read brings the Answer back in
-time for the rollover that reveals it; a lost board whose read failed and that
-is left open across the rollover reveals nothing until it is reloaded. A
-snapshot still carrying an Answer is from before this and is discarded, which
-also takes the stored Answer off disk.
+Nothing else is saved: no typed letters, Game tokens, `Idempotency-Key`s, or Account data.
 
-Signing out clears only WordleX board snapshot keys before the existing reload.
-An open board does not refresh itself at the next WordleX Day. A Guess against
-an expired board is stopped with a refresh warning, including if rollover
-happens while the request is travelling. A fresh page load rejects and removes
-a prior-day snapshot.
+## A saved board is only a start
 
-## Failure handling and checks
+A restored board counts as stale, so opening a Track always reads the API too, and the API's board
+replaces the saved one. If that read fails, the saved board stays, because it is the last thing the
+server said.
 
-Storage access and malformed JSON fail safely to the existing network-only
-experience. Tests focus on validating the untyped storage boundary, scoped
-clearing, and current-WordleX-Day handling; normal project type, test, lint,
-and build checks follow.
+Two limits follow:
+
+- A lost Game reveals its Answer at rollover only if the read worked. A page that opened on a saved
+  board, whose read failed, and that is still open at 00:00 WIB shows no Answer until a reload.
+- An open board does not change at rollover. Enter on it asks the Player to refresh. If the day ends
+  while a first Guess is out, no Game is started from the old board.
+
+## Signing out
+
+Signing out clears the saved boards before the page loads again, so the next person at this browser
+does not see them. It removes only the keys of saved boards, including the ones that the app before
+this one wrote.
+
+`QueryPersistence` writes a second late, and writes whatever is waiting when the page closes. A board
+that arrived just before the sign-out would come back that way, so `BoardSnapshots.clear` also stops
+every later write.
+
+## When storage fails
+
+A browser can refuse `localStorage`, or run out of room. The game then runs without saved boards. A
+saved entry that cannot be read is dropped.
+
+`src/game/BoardSnapshots.test.ts` covers each rule on this page.

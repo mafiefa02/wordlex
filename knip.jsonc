@@ -3,7 +3,7 @@
   "workspaces": {
     ".": {
       // T3 Code runs the setup script from t3.json, and a skill's own SKILL.md names its script.
-      "entry": ["scripts/*.{ts,mjs}", ".claude/skills/*/*.ts"],
+      "entry": ["scripts/*.{ts,mjs}", ".claude/skills/*/*.{ts,js}"],
       // The model checker needs it. It is on the machine, not in a package.
       "ignoreBinaries": ["java"],
     },
