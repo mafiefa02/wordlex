@@ -13,8 +13,8 @@ import { HUE, TrackBar } from "@/components/track-bar";
 import { siteUrl } from "@/lib/site";
 import { useGame } from "@/lib/use-game";
 
-// The Track lives in the URL, which is the reason this app is TanStack Start
-// (ADR 0001). CONTEXT.md avoids "mode", so the length param is spelled out.
+// The Track lives in the URL, which is the reason this app is TanStack Start.
+// CONTEXT.md avoids "mode", so the length param is spelled out.
 const Lang = type.enumerated(...LANGUAGES);
 const Len = type.enumerated(...LENGTHS);
 

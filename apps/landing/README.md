@@ -1,7 +1,7 @@
 # @wordlex/landing
 
 The marketing page at `wordlex.afiefabd.com`. Next.js, because it is a document that needs
-to be indexed and to render fast from the server (ADR 0001).
+to be indexed and to render fast from the server.
 
 ```sh
 pnpm dev            # http://localhost:3000

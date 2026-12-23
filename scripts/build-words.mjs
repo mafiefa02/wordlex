@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Builds the one committed CSV that seeds the `word` table (ADR 0018).
 //
-// Derives a Dictionary and an Answer Pool per Track (ADR 0004) and applies the
-// four mechanical filters ADR 0013 says actually ship. Self-contained: fetches
-// its own sources and caches them under data/.cache/.
+// Derives a Dictionary and an Answer Pool per Track and applies four mechanical
+// filters (ADR 0004). Self-contained: fetches its own sources and caches them under
+// data/.cache/.
 //
 // Requires macOS for /usr/share/dict/web2, the cased dictionary the English
-// proper-noun filter needs — see ADR 0013. Refuses to run without it, because
+// proper-noun filter needs — see ADR 0004. Refuses to run without it, because
 // silently shipping English pools full of `aaron` and `alaska` is worse than
 // not shipping.
 //
@@ -125,7 +125,7 @@ function requireNonEmpty(label, collection) {
 
 if (!existsSync(WEB2)) {
   throw new Error(
-    `No cased dictionary at ${WEB2} (macOS only). ADR 0013 makes it a build\n` +
+    `No cased dictionary at ${WEB2} (macOS only). ADR 0004 makes it a build\n` +
       `dependency: without it the English Answer Pools keep their proper nouns.`,
   );
 }
@@ -149,7 +149,7 @@ const idRank = requireNonEmpty("id frequency list", freqRank(src["id_freq.txt"])
 const enRank = requireNonEmpty("en frequency list", freqRank(src["en_freq.txt"]));
 const blocklist = requireNonEmpty("English blocklist", wordSet(src["en_block.txt"]));
 
-// Only-ever-capitalised in a cased dictionary means proper noun (ADR 0013).
+// Only-ever-capitalised in a cased dictionary means proper noun (ADR 0004).
 const web2Any = new Set();
 const web2Lower = new Set();
 for (const entry of toLines(await readFile(WEB2, "utf8"))) {
@@ -175,10 +175,10 @@ for (const [language, dictionary] of Object.entries(dictionaries)) {
 }
 
 /**
- * ADR 0004's Answer Pool, plus ADR 0013's mechanical filters. EN and ID narrow
+ * ADR 0004's Answer Pool, plus the mechanical filters. EN and ID narrow
  * a too-large dictionary by frequency; SU and JV subtract Indonesian from a
  * small, polluted one. The cross-lingual test runs as a filter rather than a
- * review list because nobody is going to read the list — ADR 0013 says why.
+ * review list because nobody is going to read the list — ADR 0004 says why.
  */
 function answerPool(language, length) {
   const words = [...dictionaries[language].keys()].filter((w) => w.length === length);
@@ -221,7 +221,7 @@ for (const language of ["en", "id", "su", "jv"]) {
   table.push(line);
 }
 
-console.log("Answer Pools, before and after ADR 0013's mechanical filters:\n");
+console.log("Answer Pools, before and after the mechanical filters:\n");
 console.log("            Dictionary        5             6             7");
 for (const { language, dictionary, before, after } of table) {
   const cells = LENGTHS.map(

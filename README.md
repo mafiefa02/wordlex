@@ -2,7 +2,7 @@
 
 A daily word game in English, Bahasa Indonesia, Sundanese and Javanese.
 
-Start with `CONTEXT.md` for the vocabulary, `docs/adr/` for the decisions, and
+Start with `CONTEXT.md` for the vocabulary, `docs/decisions.md` for the decisions, and
 `docs/open-questions.md` for what is deliberately still open.
 
 ## Running it
@@ -35,7 +35,7 @@ repo in one pass rather than per package.
 Git hooks are lefthook's, installed by `pnpm install`. Committing formats and
 lints the staged files; pushing builds whichever packages the outgoing commits
 touch and runs every test, which needs `db-test` to be up. Markdown is
-deliberately left unformatted, so the ADRs keep their hand-wrapped prose.
+deliberately left unformatted, so the docs keep their hand-wrapped prose.
 
 ## Layout
 
@@ -47,6 +47,5 @@ deliberately left unformatted, so the ADRs keep their hand-wrapped prose.
 | [`packages/domain`](packages/domain) | The vocabulary, as types and functions |
 | [`packages/ui`](packages/ui) | The design system and every component |
 
-Each has its own README. The shape and its one hard rule are in ADR 0015: the
-Dictionary and Answer Pool belong to `apps/api` and must stay there, because that
-is what keeps ADR 0003 true.
+Each has its own README. The one hard rule is that the Dictionary and Answer
+Pool belong to `apps/api` and must stay there (ADR 0003).

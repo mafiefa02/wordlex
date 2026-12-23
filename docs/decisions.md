@@ -1,0 +1,209 @@
+# Decisions
+
+The choices that the code alone cannot explain, and that someone could undo by
+accident. A comment that says "ADR 0024" means entry 0024 here.
+
+When a decision changes, edit its entry. Add an entry only when the reason would not
+fit in a comment beside the code. Delete one that no longer matters, along with the
+comments that cite it.
+
+Missing numbers were dropped on purpose. The original long records are in git:
+`git show ddad263:docs/adr/` lists them.
+
+## The words
+
+### 0003: Everything is checked on the server
+
+The Answer and the Dictionary never reach the browser. Badges and Streaks are worth
+nothing if a browser can report its own results. The Dictionary is not a secret, but
+checking it on the server is how we learn which real words it is missing.
+
+A word the Dictionary lacks must never spend a row. Only `apps/api` may hold the
+database connection string, because that is all that keeps the word lists private.
+
+### 0004: How the word lists are derived
+
+`scripts/build-words.mjs` builds them. Three of its choices look like bugs:
+
+- The Javanese Dictionary contains Indonesian words. The source is polluted, and
+  accepting an Indonesian word does less harm than refusing a real Javanese one. The
+  Answer Pool subtracts every Indonesian word instead.
+- The Indonesian proper-noun filter also drops real words such as `agenda`. Nobody
+  reviews the pools before launch, and a blunt filter beats none. It is also what keeps
+  `allah` from being served as a puzzle.
+- The English filter needs macOS, for the cased dictionary at `/usr/share/dict/web2`.
+
+No profanity list exists for Indonesian, Sundanese or Javanese.
+
+### 0009: Unknown Words are recorded and reviewed by a speaker
+
+A Candidate's weight is the number of distinct Players who typed it, not the number of
+attempts. Nothing is added to the Dictionary automatically, because that is how
+Indonesian would leak into Javanese. Do not cap how many one Game can record: a
+Sundanese speaker who hits many rejections is the best evidence we get.
+
+### 0012: Answer Pools ship unreviewed and are cleaned from play
+
+Two signals flag a word: its Solve Rate, and whether anyone has ever typed it. Neither
+removes a word on its own, because a low Solve Rate often means a hard word.
+
+Solve Rate is Games won over Games finished. It includes anonymous Games and excludes
+Abandoned ones.
+
+### 0018: The word lists live in one Postgres table
+
+They are rows, not files, so that a reviewer's correction does not need a deploy. For
+the same reason the table is never cached in memory.
+
+`status = 'rejected'` means "not a real word". `in_answer_pool = false` means "a real
+word, but a bad Answer". The seed must never overwrite a row that a human reviewed.
+
+## The day
+
+### 0005: Daily only, with one global rollover at 00:00 WIB
+
+There is no practice mode, so every Game counts. Everyone changes word at the same
+instant. Local midnight would split Players across different words and would mean
+trusting the browser's clock.
+
+### 0019: Dailies are issued ahead and frozen once live
+
+The Answer is stored, not computed from a hash of the date. Removing a word from the
+pool would shift a hash and change past Answers.
+
+- `pg_cron` keeps seven days ready. The read path also inserts a missing Daily, so a
+  failed job never causes an outage.
+- A trigger refuses any change to a Daily whose day has started. A bad Answer stays
+  until rollover.
+- `wordlex_day()` in SQL is a deliberate second copy of `packages/domain/src/day.ts`.
+  Keep it `STABLE`. `IMMUTABLE` would let Postgres freeze the date in a cached plan.
+- When a pool runs out, it starts again as the next Rotation.
+
+## Players and Games
+
+### 0008: Streaks are derived, never stored
+
+A stored counter would be wrong for every past Player the day the rule changes. A
+Player adds at most twelve Games a day, so the query is cheap.
+
+### 0011: Badges reward breadth and persistence
+
+No Badge rewards speed, a high win rate or a low Guess count. A "solved in one" Badge
+would make it worth playing anonymously first to learn the Answer (0010).
+
+`badge_award` is a cache, so that the app can show what is new. It is written when a
+Game ends and on a Game's first Guess, the two moments the earned set can change.
+
+### 0020: Nothing deletes a Player
+
+Old Games and Unknown Words are evidence that improves with age. Foreign keys to
+`player` are `ON DELETE RESTRICT` for that reason. Deleting an Account sets
+`player.account_id` to null and keeps the Player, and nobody can reach that history
+again.
+
+### 0022: Anonymous play is scoped to one Game
+
+An anonymous visitor has no `player` row. They hold a signed Game token, one per Track,
+that expires at rollover. Losing it loses the Game.
+
+- `game.player_id` is null for these Games. Review queries use that null to treat
+  anonymous evidence as weaker.
+- `POST /guess` without a token is a 401 and never starts a Game. Otherwise clearing
+  a cookie would restart the day unnoticed.
+- A token never opens a Game that belongs to someone else's Player, because signing out
+  leaves tokens behind.
+- Every write needs an allowlisted `Origin`. CORS does not stop a cross-site form POST,
+  and one to `/game` would overwrite a visitor's token.
+
+### 0026: What a Streak counts, and when a Game counts
+
+A Streak is consecutive WordleX Days with a win on any Track. One number per language
+would punish trying a second language. A Game counts as played once it has a Guess.
+Otherwise four presses of Play would earn "Four Languages".
+
+### 0027: Signing in carries over today's Games only
+
+Tokens expire at rollover, so there is nothing older to claim. If the Account already
+has a Game for that Daily, the Account's Game wins and the other stays anonymous.
+Unknown Words stay anonymous too. A failure in either step must never block the
+sign-in.
+
+## The API
+
+### 0006: Three subdomains with a shared session cookie
+
+`wordlex.afiefabd.com`, `play.` and `api.` deploy separately. The session cookie is set
+on `wordlex.afiefabd.com`, so all three must stay under it. Do not widen it to
+`afiefabd.com`, which would send it to unrelated sites.
+
+The API is pinned to Singapore. It reaches Postgres through Supavisor in transaction
+mode, which cannot keep prepared statements, so the client sets `prepare: false`.
+
+### 0010: No rate limit on our own routes
+
+The Guess budget already stops anyone guessing the Answer by force. The real gap is
+playing once anonymously to learn it, and no rate limit prevents that. If cost becomes a
+problem, limit at the edge, because Vercel bills a request that the handler rejects.
+Keep any per-IP limit generous: Indonesian carriers put many people behind one address.
+
+better-auth's own limits stay on. They are meant to be stored in the database, because
+each server instance otherwise keeps its own count. **That is not configured yet.**
+
+### 0023: One response shape for every endpoint
+
+`error.code` is the contract, and `error.message` may be reworded at any time. The
+status code alone is too coarse: a malformed body and a malformed word are both a 400.
+Unknown routes, uncaught errors and `/health` use the same shape. `POST /game` returns
+200 even when it creates a Game, so that callers cannot depend on which one happened.
+
+### 0024: Writes carry an Idempotency-Key
+
+After a timeout, a client cannot know whether its Guess was counted. The key makes a
+retry safe. It names one intent, so every retry of that intent reuses it.
+
+- **On `POST /game` the key is a credential.** Whoever holds it gets the Game token. It
+  must be a random uuid. A readable key such as `start:en:5` would hand one Player's
+  Game to everyone else on that Track.
+- For an anonymous start, a key whose Game already has Guesses is refused with a 422.
+- `POST /guess` checks the key before the Game's status. Otherwise a retry of the
+  winning Guess would answer `GAME_OVER`.
+- The same key with a different word is a 422.
+- A replay returns the board as it is now, not a copy of the first response.
+- An Unknown Word records no key, because it spends no row.
+
+### 0025: Google is the only way to sign in
+
+Passwords and magic links need email delivery, and a second provider needs account
+linking. Anyone without a Google account can still play anonymously.
+
+A signed-in Player's Game is found by who they are, not by the token they hold.
+Deleting an Account needs a session under five minutes old, because signing in again is
+the only confirmation available.
+
+## The interface
+
+### 0014: Two contribution graphs
+
+The profile page gets one thin calendar per language, stacked. Small spaces get a single
+calendar shaded by total Games. Do not use hue for the language: it hides mixed days and
+fails for colour-blind readers. The graphs are not built yet.
+
+### 0016: One UI package, and Marks told apart by lightness
+
+Both apps take their tokens and components from `packages/ui`. The three Marks differ in
+lightness as well as hue, so they survive greyscale. Keep that, and a 4.5:1 contrast,
+when you change them. The rest of the interface is neutral so that the four language
+colours stand out.
+
+### 0028: A share never carries the Answer
+
+No letters and no Answer, in the image or the text, even after rollover. A picture can be
+posted a week later. The card is drawn on a canvas with its own fixed colours, because
+libraries that turn a page into an image fail without an error. It is drawn when the
+result sheet opens, because Safari refuses to share too long after a press.
+
+### 0031: Server state lives in TanStack Query
+
+Retries and automatic refetching are off. The Player already has a retry button, and a
+board that arrives mid-reveal would replace the Tiles during the animation. The
+`QueryClient` is created per request, so that one Player's board can never reach another.
