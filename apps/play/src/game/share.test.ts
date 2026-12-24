@@ -32,6 +32,12 @@ describe("shareText", () => {
     );
   });
 
+  it("links to the Track that was played", () => {
+    expect(shareText(won, { language: "su", length: 7 })).toMatch(
+      /\nplay\.wordlex\.afiefabd\.com\/\?lang=su&length=7$/,
+    );
+  });
+
   it("never holds a Guess or the Answer, won or lost", () => {
     for (const status of ["won", "lost"] as const) {
       const text = shareText({ ...won, status }, EN5).toLowerCase();
