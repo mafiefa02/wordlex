@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Board as BoardSchema, Today, Track } from "#api/Api";
+import { SIDEBAR_QUERY } from "#breakpoints";
 import { buttonClass } from "#components/buttonClass";
 import { GetToday } from "#today/GetToday";
 import { withBoard } from "#today/standing";
@@ -34,6 +35,7 @@ export const GameMessage = UiSchema.TaggedEnum({
   RequestedCloseResultSheet: {},
   FailedGetBoard: {},
   ChangedReducedMotion: { reduced: Schema.Boolean },
+  ChangedWide: { wide: Schema.Boolean },
   ScoredGuess: { game: BoardSchema },
   RefusedUnknownWord: { game: BoardSchema },
   FoundGameOver: { game: BoardSchema },
@@ -171,11 +173,14 @@ const GameDef = Html.component({
     row: Row,
     hopping: Schema.Boolean,
     shaking: Schema.Boolean,
+    /** Never true while `wide`: there the result stands where the keyboard was. */
     sheet: Schema.Boolean,
     note: Schema.NullOr(Schema.Struct({ text: Schema.String, id: Schema.Int })),
     /** How often the board could not be read, so that a screen reader hears each time. */
     failures: Schema.Int,
     reducedMotion: Schema.Boolean,
+    /** The page is wide enough for its sidebar. */
+    wide: Schema.Boolean,
   }),
   message: GameMessage,
   events: GameEvents,
@@ -192,6 +197,9 @@ const GameDef = Html.component({
 /** The last board the server sent. A read that failed behind it does not take it away. */
 const boardIn = (result: AsyncResult.AsyncResult<BoardSchema, unknown>) =>
   Option.getOrUndefined(AsyncResult.value(result));
+
+/** Shows the result. A wide page shows it by itself, so it has no sheet to open. */
+const openedSheet = GameDef.update(($) => $.evolve({ sheet: !$.model.wide }));
 
 const say = (text: string) =>
   GameDef.update(($) =>
@@ -294,6 +302,7 @@ const view = GameDef.view((h, model) => {
   const guesses = board?.guesses ?? [];
   const over = ready && board.status !== "playing";
   const turning = Row.is("Turning")(model.row) ? model.row.index : null;
+  const inPlace = model.wide && over && turning === null && !model.hopping;
 
   const problem =
     trouble &&
@@ -327,7 +336,7 @@ const view = GameDef.view((h, model) => {
             h.span.class("font-medium text-foreground").children("Could not send that guess."),
             " Press Enter to try again.",
           )
-      : over && !model.sheet
+      : over && !model.sheet && !model.wide
         ? h.button
             .attr("type", "button")
             .class(buttonClass("neutral"))
@@ -379,16 +388,21 @@ const view = GameDef.view((h, model) => {
               }).children(problem),
               strip,
             ),
-          Keyboard(h, {
-            guesses: turning === null ? guesses : guesses.slice(0, turning),
-            ready,
-            onPress: (key) =>
-              key === "Enter"
-                ? GameMessage.PressedEnter({ day: wordlexDay() })
-                : key === "Delete"
-                  ? GameMessage.PressedDelete()
-                  : GameMessage.PressedLetter({ letter: key }),
-          }),
+          inPlace
+            ? ResultSheet(h, {
+                props: { board, track, next, look: "inPlace" },
+                onEmit: { RequestedClose: () => GameMessage.RequestedCloseResultSheet() },
+              })
+            : Keyboard(h, {
+                guesses: turning === null ? guesses : guesses.slice(0, turning),
+                ready,
+                onPress: (key) =>
+                  key === "Enter"
+                    ? GameMessage.PressedEnter({ day: wordlexDay() })
+                    : key === "Delete"
+                      ? GameMessage.PressedDelete()
+                      : GameMessage.PressedLetter({ letter: key }),
+              }),
         ),
       model.sheet &&
         h.div
@@ -397,7 +411,7 @@ const view = GameDef.view((h, model) => {
       model.sheet &&
         board !== undefined &&
         ResultSheet(h, {
-          props: { board, track, next },
+          props: { board, track, next, look: "sheet" },
           onEmit: { RequestedClose: () => GameMessage.RequestedCloseResultSheet() },
         }),
     );
@@ -420,6 +434,8 @@ export const Game = GameDef.make({
     note: null,
     failures: 0,
     reducedMotion: false,
+    // Asked here too, or a finished Game shows its keyboard for a frame before the result.
+    wide: globalThis.matchMedia?.(SIDEBAR_QUERY).matches ?? false,
   }),
   update: {
     PressedLetter: ($, { letter }) =>
@@ -435,29 +451,32 @@ export const Game = GameDef.make({
     // The button stays enabled while it reads: a disabled one would lose focus in mid-press.
     ClickedTryAgain: ($) =>
       $.queries.board.waiting ? $.model : $.run(ReadBoardAgain.make({ track: $.props.track })),
-    ClickedSeeResult: ($) => $.evolve({ sheet: true }),
+    ClickedSeeResult: openedSheet,
     RequestedCloseResultSheet: closedSheet,
     FailedGetBoard: ($) => $.evolve({ failures: (failures) => failures + 1 }),
     ChangedReducedMotion: ($, { reduced }) => $.evolve({ reducedMotion: reduced }),
+    ChangedWide: ($, { wide }) =>
+      wide ? $.combine(closedSheet).evolve({ wide }) : $.evolve({ wide }),
     ScoredGuess: scoredGuess,
     // Our Dictionary is missing a word, and the API has written it down (ADR 0009).
     RefusedUnknownWord: ($, { game }) =>
       $.combine(keep(game), refuse("Not in our dictionary yet. We noted it.")).evolve({
         row: Row.Typing(),
       }),
-    FoundGameOver: ($, { game }) => $.combine(keep(game), emptyRow).evolve({ sheet: true }),
+    FoundGameOver: ($, { game }) => $.combine(keep(game), emptyRow, openedSheet),
     LostGuess: ($) => $.evolve({ row: Row.Unanswered() }),
     FailedGuess: ($, { reason }) => $.combine(say(TROUBLE[reason])).evolve({ row: Row.Typing() }),
     CompletedReveal: completedReveal,
     CompletedHop: ($) => $.evolve({ hopping: false }),
     CompletedShake: ($) => $.evolve({ shaking: false }),
-    CompletedWaitBeforeSheet: ($) => $.evolve({ sheet: true }),
+    CompletedWaitBeforeSheet: openedSheet,
     CompletedWaitWithNote: ($) => ($.model.sheet ? $.model : $.evolve({ note: null })),
   },
   subscriptions: ({ props }) => [
     HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reduced) =>
       GameMessage.ChangedReducedMotion({ reduced }),
     ),
+    HtmlSubscription.onMediaQuery(SIDEBAR_QUERY, (wide) => GameMessage.ChangedWide({ wide })),
     HtmlSubscription.onDocument("keydown", ({ alt, ctrl, defaultPrevented, key, meta }) => {
       if (props.popupOpen || defaultPrevented || alt || ctrl || meta) return undefined;
       if (key === "Escape") return GameMessage.PressedEscape();

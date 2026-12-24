@@ -1,9 +1,12 @@
-# The result sheet
+# The result
 
-A finished Game ends in a sheet that shows its Marks, and shares them as text or as an image.
+A finished Game ends in its result, which shares its Marks as text or as an image. From 900px the
+result takes the place of the keyboard. Below that it is a sheet over the blurred board.
 
 ## Sub-features
 
+- `in-place` shows from 900px as soon as the last row has turned and hopped, and again whenever the
+  finished Track is opened. It has nothing to close, and the board does not move when it comes.
 - `sheet` opens by itself after the last row, and closes from its button, Escape, or a press outside.
 - `reopen` shows the sheet again from "See result".
 - `next` leads to the next unfinished Track.
@@ -14,13 +17,15 @@ A finished Game ends in a sheet that shows its Marks, and shares them as text or
 ## How to get to it (user POV)
 
 - Finish a Game.
-- Open a Track whose Game is finished, and press **See result**.
+- Open a Track whose Game is finished, and press **See result** below 900px.
 
 ## Driving it with preview_evaluate
 
 Preconditions: one won Game and one lost Game, from [`game.md`](game.md).
 
-- **Reopen.** Reload the Track. The board shows without the sheet. `play.click(play.button("See
+- **In place.** At 1280px, finish a Game. The keys are gone, `section[aria-label=Result]` is under
+  the board, and the board is where it was. There is no "See result".
+- **Reopen.** At 390px, reload the Track. The board shows without the sheet. `play.click(play.button("See
   result"))`, then `play.result()`.
 - **Close.** Press Escape. Open it again, then use `preview_act` to click the board. Both close it.
 - **Next.** The link names another length of the same language, or the first open Track of another one.

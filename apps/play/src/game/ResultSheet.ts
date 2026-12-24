@@ -86,7 +86,7 @@ const CELL =
   "size-[18px] rounded-[4px] inset-ring inset-ring-input motion-safe:animate-mini-in motion-safe:[animation-delay:calc(var(--i)*22ms)] data-mark:bg-(--mark-bg) data-mark:inset-ring-0";
 
 /**
- * The result of a finished Game, built to be screenshotted.
+ * The result of a finished Game. The sheet is built to be screenshotted.
  *
  * A lost Game keeps the Answer to itself until its WordleX Day is over, although the API sends it
  * as soon as the Game ends. Everyone has the same Daily, so a screenshot posted at noon would
@@ -99,6 +99,11 @@ export const ResultSheetNoDeps = Html.component({
     track: Track,
     /** The Track to go to from here, or null when none is left or nobody knows. */
     next: Schema.NullOr(Track),
+    /**
+     * A sheet over the board, or in place of the keyboard on a wide page. In place, the board is in
+     * full view, so there is no small copy of it and nothing to close.
+     */
+    look: Schema.Literals(["sheet", "inPlace"]),
   }),
   model: Schema.Struct({
     copyLabel: Schema.Literals(["Copy result", "Copied", "Could not copy"]),
@@ -132,10 +137,66 @@ export const ResultSheetNoDeps = Html.component({
     ),
   ],
   view: (h, model) => {
-    const { board, next, track } = h.props;
+    const { board, look, next, track } = h.props;
     const rows = Array.from({ length: guessBudget(track.length) }, (_, row) => row);
     const columns = Array.from({ length: track.length }, (_, column) => column);
     const card = AsyncResult.isSuccess(h.queries.card) ? h.queries.card.value : undefined;
+
+    const copy = h.button
+      .attr("type", "button")
+      .class(buttonClass("neutral", "lg"))
+      .on("click", ResultSheetMessage.ClickedCopy())
+      // The label is the whole confirmation: a note would land under the sheet.
+      .children(model.copyLabel);
+    const share = h.button
+      .attr("type", "button")
+      .class(buttonClass(next === null ? "primary" : "neutral", "lg"))
+      .disabled(card === undefined)
+      .on("click", () => card && ResultSheetMessage.ClickedShare({ card }))
+      .children(
+        AsyncResult.isFailure(h.queries.card)
+          ? "Could not draw it"
+          : model.shareable
+            ? "Share image"
+            : "Save image",
+      );
+    const goNext =
+      next !== null &&
+      h.a
+        .attr("href", trackHref(next))
+        .class(buttonClass("primary", "lg"), "col-span-2")
+        .children(`Next: ${SHORT_NAMES[next.language]}, ${next.length} letters`);
+    const title = h.div
+      .class("text-center")
+      .children(
+        h.h2.class("text-2xl").children(resultLine(board)),
+        h.p.class("text-base text-muted-foreground").children(trackLabel(track)),
+      );
+    const answer =
+      board.status !== "won" &&
+      model.dayOver &&
+      board.answer !== undefined &&
+      h.p.class("text-2xl font-bold uppercase").children(board.answer);
+    const newWords = h.p
+      .class("text-base text-muted-foreground")
+      .children("New words at 00:00 WIB");
+
+    if (look === "inPlace") {
+      return (
+        h.section
+          .attr("aria-label", "Result")
+          // As tall as the keyboard, so that the board does not move when one replaces the other.
+          .class(
+            "motion-safe:animate-result-in grid min-h-[190px] content-start justify-items-center gap-4 px-4 pt-1 pb-3",
+          )
+          .children(
+            title,
+            answer,
+            h.div.class("flex justify-center gap-2").children(copy, share, goNext),
+            newWords,
+          )
+      );
+    }
 
     return h.section
       .attr("aria-label", "Result")
@@ -144,16 +205,8 @@ export const ResultSheetNoDeps = Html.component({
       )
       .onMount(WatchOutsidePress())
       .children(
-        h.div
-          .class("text-center")
-          .children(
-            h.h2.class("text-2xl").children(resultLine(board)),
-            h.p.class("text-base text-muted-foreground").children(trackLabel(track)),
-          ),
-        board.status !== "won" &&
-          model.dayOver &&
-          board.answer !== undefined &&
-          h.p.class("text-2xl font-bold uppercase").children(board.answer),
+        title,
+        answer,
         // Every row of the budget, so that it reads the same as the board behind it.
         h.div.class("grid gap-1").children(
           rows.map((row) =>
@@ -167,32 +220,8 @@ export const ResultSheetNoDeps = Html.component({
             ),
           ),
         ),
-        h.p.class("text-base text-muted-foreground").children("New words at 00:00 WIB"),
-        h.div.class("grid w-full grid-cols-2 gap-2").children(
-          next !== null &&
-            h.a
-              .attr("href", trackHref(next))
-              .class(buttonClass("primary", "lg"), "col-span-2")
-              .children(`Next: ${SHORT_NAMES[next.language]}, ${next.length} letters`),
-          // The label is the whole confirmation: a note would land under the sheet.
-          h.button
-            .attr("type", "button")
-            .class(buttonClass("neutral", "lg"))
-            .on("click", ResultSheetMessage.ClickedCopy())
-            .children(model.copyLabel),
-          h.button
-            .attr("type", "button")
-            .class(buttonClass(next === null ? "primary" : "neutral", "lg"))
-            .disabled(card === undefined)
-            .on("click", () => card && ResultSheetMessage.ClickedShare({ card }))
-            .children(
-              AsyncResult.isFailure(h.queries.card)
-                ? "Could not draw it"
-                : model.shareable
-                  ? "Share image"
-                  : "Save image",
-            ),
-        ),
+        newWords,
+        h.div.class("grid w-full grid-cols-2 gap-2").children(goNext, copy, share),
         h.button
           .attrs({ type: "button", "aria-label": "Close" })
           .class(buttonClass("ghost", "icon"), "absolute top-3 right-3")

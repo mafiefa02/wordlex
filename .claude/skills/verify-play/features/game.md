@@ -30,7 +30,7 @@ Preconditions: `stack.ts doctor` is all `ok`, and `stack.ts reset` has run.
   its letters.
 - **First Guess.** Empty the row, then `play.guess("<other>")`. The first row has Marks. The network
   log shows `POST /api/guess` with a 401, `POST /api/game`, and `POST /api/guess` with a 200.
-- **Win.** `play.guess("<answer>")`, then `play.result()`. The sheet says "Solved in 2".
+- **Win.** `play.guess("<answer>")`, then `play.result()`. The result says "Solved in 2".
 - **Loss.** On another Track, send as many other words as the budget has rows. The sheet says "Out of
   guesses", and the Answer is nowhere in `document.body.innerText`.
 - **Keyboard alone.** Reload an unplayed Track and play it with `preview_act` `press` only. Escape
