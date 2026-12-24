@@ -22,7 +22,7 @@ its own endpoint is what makes gating cheap when it is time.
 
 ## Launch gates
 
-None left that are about words. `scripts/build-words.mjs` is back and `data/words.csv` is committed: 187,571 Dictionary rows across the twelve Tracks, of which 10,585 are answerable. After the proper-noun filter, the English blocklist, LDNOOBW, drops 28 further words.
+None left that are about words. `scripts/build-words.mjs` is back and `data/words.csv` is committed: 211,357 Dictionary rows across the fifteen Tracks, of which 12,609 are answerable. After the proper-noun filter, the English blocklist, LDNOOBW, drops 28 further words.
 
 One measurement to keep in view: the filters leave Sundanese 5-letter with 410 answerable words, so that Track starts repeating after about thirteen months. Nothing breaks — an exhausted pool starts again as the next Rotation (ADR 0019) — but see "Answer Pool runway" below.
 
@@ -30,9 +30,9 @@ Every word-*quality* step is still either mechanical or deferred — see ADR 000
 
 ## Deliberately after launch
 
-**Reviewing the Answer Pools.** All four languages, unreviewed at launch, cleaned from play data instead — ADR 0012 records the risk and the two signals we will use. The review files were generated once — 2,638 Indonesian words and 17 Sundanese/Javanese ones, in a delete-what-is-fine format — and then taken back out of the repo along with the script that builds them. Both are in commit `ba775eb` if the review ever happens, and the script refetches its sources from scratch. The Sundanese and Javanese pools have been rebuilt since, so their old review file no longer applies.
+**Reviewing the Answer Pools.** All five languages, unreviewed at launch, cleaned from play data instead — ADR 0012 records the risk and the two signals we will use. The review files were generated once — 2,638 Indonesian words and 17 Sundanese/Javanese ones, in a delete-what-is-fine format — and then taken back out of the repo along with the script that builds them. Both are in commit `ba775eb` if the review ever happens, and the script refetches its sources from scratch. The Sundanese and Javanese pools have been rebuilt since, so their old review file no longer applies.
 
-**Profanity in Indonesian, Sundanese and Javanese.** No public blocklist exists for any of the three (ADR 0004). The three share a short handwritten one, `data/not-answers.txt`, which no Sundanese or Javanese speaker has reviewed. English is covered mechanically by LDNOOBW. This rides along with the pool review above.
+**Profanity in Indonesian, Sundanese, Javanese and Afrikaans.** No public blocklist exists for any of the four (ADR 0004). The four share a short handwritten one, `data/not-answers.txt`, which no Sundanese, Javanese or Afrikaans speaker has reviewed. English is covered mechanically by LDNOOBW. This rides along with the pool review above.
 
 **Which error tracker, if any.** Everything is logged as structured JSON to stdout and the
 platform collects it. Nothing alerts. Choosing Sentry or anything like it means sending errors — which carry request paths

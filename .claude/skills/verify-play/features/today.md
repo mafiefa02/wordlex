@@ -5,7 +5,7 @@ A Player sees which of today's Tracks they have played, and opens any of them.
 ## Sub-features
 
 - `status` says for each Track: not played, how many Guesses are used, solved, or not solved.
-- `count` says how many of the twelve are finished.
+- `count` says how many of the Tracks are finished.
 - `panel` is the same list below 900px, opened from the button in the header.
 - `focus` gives Enter back to the board after a Track is chosen.
 
@@ -20,7 +20,7 @@ Preconditions: `stack.ts reset` has run.
 
 - **Playing.** On `/`, `play.guess("<other>")`. `play.read().today[0]` is "English, 5 letters, 1 of 6
   guesses used", and the network log shows no second `GET /api/daily`.
-- **Finished.** `play.guess("<answer>")`. The label says "solved in 2", and the sidebar says "1 of 12".
+- **Finished.** `play.guess("<answer>")`. The label says "solved in 2", and the sidebar says "1 of 15".
   Lose another Track: its label says "not solved". Neither shows before the row has turned.
 - **Kept.** `play.track("Basa Sunda, 7 letters")`. The first two statuses are still there.
 - **Focus.** With `preview_act`, click a Track in the sidebar, type a word, and press Enter. The row is

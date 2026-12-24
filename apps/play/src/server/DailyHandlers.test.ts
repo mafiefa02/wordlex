@@ -1,6 +1,6 @@
 import { expect } from "@effect/vitest";
 import { wordlexDay } from "@wordlex/domain/day";
-import type { Track } from "@wordlex/domain/track";
+import { type Track, TRACKS } from "@wordlex/domain/track";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { Today } from "#api/Api";
@@ -65,23 +65,23 @@ describeApi("GET /api/daily/:language/:length", (test) => {
     }));
 });
 
-/** One Track in the answer for all twelve. */
+/** One Track in the answer for them all. */
 const tile = (response: Answer, { language, length }: Track) =>
   dataOf(Today, response).tracks.find(
     (track) => track.language === language && track.length === length,
   );
 
 describeApi("GET /api/daily", (test) => {
-  test("answers for all twelve Tracks, saying which have no Answer Pool", () =>
+  test("answers for every Track, saying which have no Answer Pool", () =>
     Effect.gen(function* () {
       const response = yield* (yield* browser).get("/api/daily");
 
       expect(response.status).toBe(200);
       const { day, tracks } = dataOf(Today, response);
       expect(day).toBe(wordlexDay());
-      expect(tracks).toHaveLength(12);
+      expect(tracks).toHaveLength(TRACKS.length);
 
-      // The fixture gives four Tracks an Answer Pool. The other eight have none.
+      // The fixture gives four Tracks an Answer Pool. The others have none.
       expect(tracks.filter(({ available }) => available)).toHaveLength(4);
       expect(tile(response, { language: "id", length: 6 })?.available).toBe(false);
       expect(tile(response, EN5)).toEqual({

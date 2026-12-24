@@ -24,7 +24,7 @@ hold the database connection string. A lint rule stops browser code from importi
 
 ### 0004: How the word lists are derived
 
-`scripts/build-words.mjs` builds them, and `data/README.md` credits the sources. Six of its
+`scripts/build-words.mjs` builds them, and `data/README.md` credits the sources. Eight of its
 choices look like bugs:
 
 - The Sundanese Dictionary contains the whole Indonesian one, and the Javanese Dictionary
@@ -42,9 +42,14 @@ choices look like bugs:
 - The Indonesian proper-noun filter also drops real words such as `agenda`. Nobody
   reviews the pools before launch, and a blunt filter beats none. It is also what keeps
   `allah` from being served as a puzzle.
+- An Afrikaans word becomes an Answer only if the NCHLT dictionary has it, because people checked
+  that one by hand and took the names out. The Google lexicon and the spellchecker only add
+  words to type.
+- The Afrikaans spellchecker stores endings as rules: `vry/H` stands for `vryheid` too. The build
+  applies them, or it would refuse everyday words. Some words made that way are never used.
 - The English filter needs macOS, for the cased dictionary at `/usr/share/dict/web2`.
 
-No public profanity list exists for Indonesian, Sundanese or Javanese. We wrote
+No public profanity list exists for Indonesian, Sundanese, Javanese or Afrikaans. We wrote
 `data/not-answers.txt` by hand. It also holds names and foreign words that the filters miss.
 `data/extra-words.csv` is the opposite: words that every source lacks.
 
@@ -100,7 +105,7 @@ pool would shift a hash and change past Answers.
   Keep it `STABLE`. `IMMUTABLE` would let Postgres freeze the date in a cached plan.
 - When a pool runs out, it starts again as the next Rotation. A unique constraint keeps a word
   to one Daily per Rotation, because two days issued at once cannot see each other's word.
-- `word` and `daily` accept only the twelve Tracks of `packages/domain/src/track.ts`. A new
+- `word` and `daily` accept only the Tracks of `packages/domain/src/track.ts`. A new
   language or length needs a migration that widens both checks.
 
 ## Players and Games
@@ -108,7 +113,7 @@ pool would shift a hash and change past Answers.
 ### 0008: Streaks are derived, never stored
 
 A stored counter would be wrong for every past Player the day the rule changes. A
-Player adds at most twelve Games a day, so the query is cheap.
+Player adds at most one Game per Track a day, so the query is cheap.
 
 ### 0011: Badges reward breadth and persistence
 
@@ -117,6 +122,10 @@ without a deploy, because each one needs code that earns it.
 
 No Badge rewards speed, a high win rate or a low Guess count. A "solved in one" Badge
 would make it worth playing anonymously first to learn the Answer (0010).
+
+"Four Languages" takes any four. "Every Track" and "Full House" ask for every Track that exists, so
+a new language makes them harder. A Player who has one keeps it, because an award is never taken
+back. `all-twelve-tracks` keeps its id from when there were twelve.
 
 `badge_award` is a cache, so that the app can show what is new. It is written at the three
 moments the earned set can change: a Game's first Guess, the end of a Game, and a sign-in that

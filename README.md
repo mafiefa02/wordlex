@@ -1,6 +1,6 @@
 # WordleX
 
-A daily word game in English, Bahasa Indonesia, Sundanese and Javanese.
+A daily word game in English, Bahasa Indonesia, Sundanese, Javanese and Afrikaans.
 
 Start with `CONTEXT.md` for the vocabulary, `docs/decisions.md` for the decisions, and
 `docs/open-questions.md` for what is deliberately still open.

@@ -20,8 +20,8 @@ import LegalLayout from "../layouts/LegalLayout.astro";
     <p>
       Opening a Track sets nothing. Your first Guess on a Track starts a Game and sets one signed,{" "}
       <code>httpOnly</code> cookie named <code>wordlex_game_&lt;language&gt;_&lt;length&gt;</code>,
-      holding an opaque Game id. It expires when that WordleX Day ends. There are at most twelve,
-      and they are the only thing that identifies you.
+      holding an opaque Game id. It expires when that WordleX Day ends. There is at most one per
+      Track, and these cookies are the only thing that identifies you.
     </p>
     <p>
       We keep a record of each Game and each Guess &mdash; the words typed and when. Words you type

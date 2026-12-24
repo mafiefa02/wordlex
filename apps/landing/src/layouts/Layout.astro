@@ -1,4 +1,5 @@
 ---
+import { LANGUAGES } from "@wordlex/domain/track";
 import { themeInitScript } from "@wordlex/ui/theme";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
@@ -14,7 +15,7 @@ interface Props {
 const { title, description } = Astro.props;
 const fullTitle = title ? `${title} — WordleX` : "WordleX";
 const image = canonicalUrl("/opengraph-image.png");
-const imageAlt = "WordleX — a daily word game in four languages";
+const imageAlt = `WordleX — a daily word game in ${LANGUAGES.length} languages`;
 ---
 
 <!doctype html>

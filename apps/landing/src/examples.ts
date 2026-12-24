@@ -25,4 +25,9 @@ export const EXAMPLES: Record<Language, Record<Length, readonly [string, string,
     6: ["BARANG", "WAYANG", "JARANE"],
     7: ["SEKOLAH", "KEMBANG", "WAYANGE"],
   },
+  af: {
+    5: ["SKOEN", "BLOOT", "BROOD"],
+    6: ["KAMERA", "PROSES", "PROTEA"],
+    7: ["GEBRUIK", "BESTUUR", "BILTONG"],
+  },
 };

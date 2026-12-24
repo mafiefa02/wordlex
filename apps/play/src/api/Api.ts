@@ -84,6 +84,7 @@ export const History = Schema.Struct({
         id: Schema.optionalKey(Schema.Int),
         su: Schema.optionalKey(Schema.Int),
         jv: Schema.optionalKey(Schema.Int),
+        af: Schema.optionalKey(Schema.Int),
       }),
     }),
   ),
