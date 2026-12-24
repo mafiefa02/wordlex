@@ -9,7 +9,7 @@ import { AppUrl, secret } from "#server/Settings";
 /** A Game id, a dot, and its signature. */
 const TOKEN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([\w-]+)$/;
 
-/** One cookie per Track, because a Player may have twelve Games open at once (ADR 0022). */
+/** One cookie per Track, because a Player may have a Game open on each at once (ADR 0022). */
 const cookieName = ({ language, length }: Track) => `wordlex_game_${language}_${length}`;
 
 const bytes = (text: string) => new TextEncoder().encode(text);

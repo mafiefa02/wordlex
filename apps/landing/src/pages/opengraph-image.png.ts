@@ -1,4 +1,5 @@
 import { ImageResponse } from "@vercel/og";
+import { LANGUAGES } from "@wordlex/domain/track";
 import type { APIRoute } from "astro";
 
 /*
@@ -83,7 +84,7 @@ const card = div(
     ),
     div(
       { fontSize: 27, color: MUTED },
-      "A new word every day in four languages. Free, no account needed.",
+      `A new word every day in ${LANGUAGES.length} languages. Free, no account needed.`,
     ),
   ],
 );

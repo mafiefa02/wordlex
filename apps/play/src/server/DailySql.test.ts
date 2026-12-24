@@ -152,7 +152,7 @@ const addTo = (table: "word" | "daily", track: { language: string; length: numbe
   });
 
 describeApi("the Track rule", (test) => {
-  test("takes the twelve Tracks of the domain, and no others", () =>
+  test("takes the Tracks of the domain, and no others", () =>
     Effect.gen(function* () {
       for (const table of ["word", "daily"] as const) {
         yield* Effect.forEach(TRACKS, (track) => addTo(table, track));

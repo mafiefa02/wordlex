@@ -1,6 +1,6 @@
 # WordleX
 
-A daily word-guessing game in the Wordle tradition, played across four languages (English, Bahasa Indonesia, Sundanese, Javanese) and multiple word lengths, with persistent player profiles.
+A daily word-guessing game in the Wordle tradition, played across five languages (English, Bahasa Indonesia, Sundanese, Javanese, Afrikaans) and multiple word lengths, with persistent player profiles.
 
 ## Language
 
@@ -57,7 +57,7 @@ _Avoid_: user, profile (a profile is what an Account displays, not the Account i
 ### Time and structure
 
 **Track**:
-A language paired with a word length — Sundanese 5, Javanese 7, and so on. Twelve exist.
+A language paired with a word length — Sundanese 5, Javanese 7, and so on. Fifteen exist.
 _Avoid_: mode, variant, category, channel
 
 **WordleX Day**:
@@ -87,7 +87,7 @@ A run of consecutive WordleX Days on which a Player *won* at least one Game, on 
 _Avoid_: run, chain, combo
 
 **Badge**:
-A named achievement a Player has earned, awarded for breadth across languages or persistence over time. Twelve exist; each is a question asked of a Player's whole history, so one added later is awarded for what they already did.
+A named achievement a Player has earned, awarded for breadth across languages or persistence over time. Thirteen exist; each is a question asked of a Player's whole history, so one added later is awarded for what they already did.
 _Avoid_: achievement, trophy, award
 
 ## Relationships
@@ -101,7 +101,7 @@ _Avoid_: achievement, trophy, award
 - A low **Solve Rate** flags an **Answer Pool** word for review; it never removes one
 - A **Track** has exactly one **Daily** per **WordleX Day**; a **Player** has at most one **Game** per **Daily**
 - Every **Daily** belongs to one **Rotation**; a word is the **Answer** once per **Rotation**, and the **Answer Pool** starts again rather than running out
-- All twelve **Dailies** are open every **WordleX Day** — a **Player** may play as many as they like
+- All fifteen **Dailies** are open every **WordleX Day** — a **Player** may play as many as they like
 - A **Game** ends in a win, a loss, or **Abandoned**; only a win and a loss are evidence about the **Answer**
 - An **Account** owns one **Player**; a **Player** may exist without an **Account**
 
@@ -116,7 +116,7 @@ _Avoid_: achievement, trophy, award
 > **Domain expert:** "Yes. There's one **WordleX Day** for the whole world and it starts at midnight in Jakarta. Your **Daily** flips at 5pm your time — that's the trade we made so shared grids always compare."
 >
 > **Dev:** "If I play English and Javanese on the same day, is that one **Game** or two?"
-> **Domain expert:** "Two. All twelve **Dailies** are open every day. The rule is one **Game** per **Daily**, not one per day."
+> **Domain expert:** "Two. All fifteen **Dailies** are open every day. The rule is one **Game** per **Daily**, not one per day."
 >
 > **Dev:** "So if I type a Sundanese word we don't have, I've wasted a **Guess**?"
 > **Domain expert:** "No — that's an **Unknown Word**, not a **Guess**. Nothing is scored and you keep your row. And we write it down, because you're probably right and we're probably missing it."
@@ -130,5 +130,5 @@ _Avoid_: achievement, trophy, award
 - "invalid word" implied the Player was wrong — resolved: it is an **Unknown Word**, because with Dictionaries this thin the list is at least as likely to be at fault as the Player.
 - "user" was used for both the **Player** and the **Account** — resolved: these are distinct, because a **Player** can exist with no **Account** at all.
 - "account" collides with better-auth once it is in the schema — resolved: better-auth's `user` table *is* the **Account**, and its `account` table is something else entirely, being one linked sign-in credential such as "signs in via Google". The vendor tables keep their own names; **Account** keeps its meaning here.
-- **Streak** scope was deliberately undecided — resolved by ADR 0026: one number across all twelve **Tracks**, counting days a **Player** won rather than days they played, and a day with no win breaks it whether they lost or never showed up. ADR 0008's shape is what allowed deciding this late, and still allows changing it.
+- **Streak** scope was deliberately undecided — resolved by ADR 0026: one number across all **Tracks**, counting days a **Player** won rather than days they played, and a day with no win breaks it whether they lost or never showed up. ADR 0008's shape is what allowed deciding this late, and still allows changing it.
 - "game mode" is still not a thing to say — a language and a word length together are a **Track**. This came up again when the Streak rule was set, and the rule itself is unaffected: "won on any **Track**" is what it means.

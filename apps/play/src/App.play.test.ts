@@ -52,14 +52,14 @@ layer(Page, { buildPerTest: true })("the Tracks of today", (it) => {
   it.effect("shows a finishing Guess once its row has turned, and keeps it on another Track", () =>
     Effect.gen(function* () {
       const page = yield* open(answered(today()));
-      yield* page.expect(Locator.text("0 of 12")).toExist();
+      yield* page.expect(Locator.text(`0 of ${TRACKS.length}`)).toExist();
       yield* winWithSteal(page);
       yield* page.expect(link("English, 5 letters, 1 of 6 guesses used")).toExist();
-      yield* page.expect(Locator.text("0 of 12")).toExist();
+      yield* page.expect(Locator.text(`0 of ${TRACKS.length}`)).toExist();
 
       yield* TestClock.adjust("1100 millis");
       yield* page.expect(link("English, 5 letters, solved in 1")).toExist();
-      yield* page.expect(Locator.text("1 of 12")).toExist();
+      yield* page.expect(Locator.text(`1 of ${TRACKS.length}`)).toExist();
       yield* page.expect(next).toHaveText("Next: English, 6 letters");
       // The browser's half of a link: `BrowserRouter` turns the click into this.
       yield* (yield* Router.Router).navigate(trackHref({ language: "en", length: 6 }));
@@ -85,7 +85,7 @@ layer(Page, { buildPerTest: true })("the Tracks of today", (it) => {
       yield* winWithSteal(page);
       yield* TestClock.adjust("1100 millis");
       yield* page.expect(Locator.text("Solved in 1")).toExist();
-      yield* page.expect(Locator.text("12 of 12")).toExist();
+      yield* page.expect(Locator.text(`${TRACKS.length} of ${TRACKS.length}`)).toExist();
       yield* page.expect(next).toBeAbsent();
     }),
   );
@@ -102,7 +102,7 @@ layer(Page, { buildPerTest: true })("the Tracks of today", (it) => {
       yield* page
         .expect(link("Basa Sunda, 7 letters"))
         .toHaveAttribute("href", "/?lang=su&length=7");
-      yield* page.expect(Locator.text(/ of 12/)).toBeAbsent();
+      yield* page.expect(Locator.text(/\d of \d/)).toBeAbsent();
     }),
   );
 

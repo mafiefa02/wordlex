@@ -146,7 +146,7 @@ async function doctor() {
 
 /** A Daily is issued on its first read, so every Track is read before the Answers are. */
 async function words() {
-  const tracks = ["en", "id", "su", "jv"].flatMap((language) =>
+  const tracks = ["en", "id", "su", "jv", "af"].flatMap((language) =>
     [5, 6, 7].map((length) => `/api/daily/${language}/${length}`),
   );
   await Promise.all(tracks.map(answers));

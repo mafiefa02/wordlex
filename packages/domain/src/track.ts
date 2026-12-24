@@ -1,10 +1,10 @@
-export const LANGUAGES = ["en", "id", "su", "jv"] as const;
+export const LANGUAGES = ["en", "id", "su", "jv", "af"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export const LENGTHS = [5, 6, 7] as const;
 export type Length = (typeof LENGTHS)[number];
 
-/** A language paired with a word length. Twelve exist. */
+/** A language paired with a word length. */
 export type Track = {
   language: Language;
   length: Length;
@@ -19,6 +19,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   id: "Bahasa Indonesia",
   su: "Basa Sunda",
   jv: "Basa Jawa",
+  af: "Afrikaans",
 };
 
 /**
@@ -30,6 +31,7 @@ export const SHORT_NAMES: Record<Language, string> = {
   id: "Indonesia",
   su: "Sunda",
   jv: "Jawa",
+  af: "Afrikaans",
 };
 
 /** A Track as a Player reads it: `Basa Sunda, 7 letters`. */

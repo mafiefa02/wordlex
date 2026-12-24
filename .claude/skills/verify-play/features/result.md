@@ -29,7 +29,7 @@ Preconditions: one won Game and one lost Game, from [`game.md`](game.md).
   result"))`, then `play.result()`.
 - **Close.** Press Escape. Open it again, then use `preview_act` to click the board. Both close it.
 - **Next.** The link names another length of the same language, or the first open Track of another one.
-  Click it: that Track opens without a sheet. With all twelve finished there is no such link, and the
+  Click it: that Track opens without a sheet. With every Track finished there is no such link, and the
   image button is the blue one.
 - **Copy.** Replace the clipboard first:
   `navigator.clipboard.writeText = async (text) => { window.copied = text }`. Click "Copy result".

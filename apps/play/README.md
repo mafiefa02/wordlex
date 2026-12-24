@@ -53,7 +53,7 @@ asked for less motion.
 
 1. Start the development database: `docker compose up -d --wait db`.
 2. Fill in the blank variables in `apps/play/.env`. `.env.example` says how to make each one.
-3. Create the tables and load the 187,571 words:
+3. Create the tables and load the words:
 
    ```sh
    pnpm --filter @wordlex/play db:migrate
@@ -71,7 +71,7 @@ A server that lacks a variable answers every request with a 500, and its log nam
 | Endpoint | What it does |
 |---|---|
 | `GET /api/health` | The WordleX Day, or a 503 while the database does not answer |
-| `GET /api/daily` | How this Player stands on all twelve Tracks |
+| `GET /api/daily` | How this Player stands on every Track |
 | `GET /api/daily/:language/:length` | One board |
 | `POST /api/game` | Starts a Game or resumes it. The only thing that creates one. |
 | `POST /api/guess` | Sends a Guess |

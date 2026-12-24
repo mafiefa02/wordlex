@@ -1,6 +1,6 @@
 import { type WordlexDay, wordlexDay } from "@wordlex/domain/day";
 import { streak } from "@wordlex/domain/streak";
-import { type Language, LANGUAGES, type Length } from "@wordlex/domain/track";
+import { type Language, LANGUAGES, type Length, TRACKS } from "@wordlex/domain/track";
 import { Array, DateTime, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
@@ -26,10 +26,10 @@ const languageOf = ({ language }: PlayedGame) => language;
 const distinct = (history: History, key: (game: PlayedGame) => string) =>
   new Set(history.map(key)).size;
 
-/** Whether some single WordleX Day has `count` different values of `key` among its played Games. */
+/** Whether some single WordleX Day has at least `count` different values of `key` among its played Games. */
 const inOneDay = (history: History, key: (game: PlayedGame) => string, count: number) =>
   [...Map.groupBy(played(history), ({ day }) => day).values()].some(
-    (games) => distinct(games, key) === count,
+    (games) => distinct(games, key) >= count,
   );
 
 const wonIn = (language: Language) => (history: History) =>
@@ -81,9 +81,15 @@ export const BADGES: ReadonlyArray<Badge> = [
     isEarned: wonIn("jv"),
   },
   {
+    id: "first-win-af",
+    name: "Afrikaans",
+    description: "Won your first Afrikaans Game.",
+    isEarned: wonIn("af"),
+  },
+  {
     id: "all-four-in-a-day",
     name: "Four Languages",
-    description: "Played all four languages in one WordleX Day.",
+    description: "Played four languages in one WordleX Day.",
     isEarned: (history) => inOneDay(history, languageOf, 4),
   },
   {
@@ -107,14 +113,14 @@ export const BADGES: ReadonlyArray<Badge> = [
   {
     id: "all-twelve-tracks",
     name: "Every Track",
-    description: "Played all twelve Tracks at least once.",
-    isEarned: (history) => distinct(played(history), trackOf) === 12,
+    description: "Played every Track at least once.",
+    isEarned: (history) => distinct(played(history), trackOf) === TRACKS.length,
   },
   {
     id: "full-house",
     name: "Full House",
-    description: "Played all twelve Dailies in one WordleX Day.",
-    isEarned: (history) => inOneDay(history, trackOf, 12),
+    description: "Played every Daily in one WordleX Day.",
+    isEarned: (history) => inOneDay(history, trackOf, TRACKS.length),
   },
   {
     id: "week-of-one",
