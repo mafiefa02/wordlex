@@ -63,3 +63,42 @@ describeApi("the freeze trigger", (test) => {
       expect(yield* sql`select 1 from daily`).toHaveLength(0);
     }));
 });
+
+describeApi("the review trigger", (test) => {
+  const reviewed = (word: string) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const [row] = yield* sql<{ reviewed: boolean }>`
+        select reviewed_at is not null as reviewed from word where word = ${word}
+      `;
+      return row?.reviewed;
+    });
+  /** What `scripts/seed-words.ts` does before it writes. */
+  const asSeed = <A, E, R>(write: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql.withTransaction(
+        Effect.andThen(sql`set local wordlex.seeding = 'on'`, Effect.orDie(write)),
+      );
+    });
+
+  test("marks a word that a person added, so that the seed leaves it alone", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const add = (word: string) =>
+        sql`insert into word ${sql.insert({ language: "en", length: 5, word, display: word })}`;
+      yield* add("added");
+      yield* asSeed(add("seeds"));
+      expect([yield* reviewed("added"), yield* reviewed("seeds")]).toEqual([true, false]);
+    }));
+
+  test("marks a word whose spelling a person corrected", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* asSeed(sql`update word set reviewed_at = null`);
+      yield* asSeed(sql`update word set display = 'Creak' where word = 'creak'`);
+      expect(yield* reviewed("creak")).toBe(false);
+      yield* sql`update word set display = 'créak' where word = 'creak'`;
+      expect(yield* reviewed("creak")).toBe(true);
+    }));
+});

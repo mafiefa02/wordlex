@@ -44,6 +44,19 @@ describeApi("signing in", (test) => {
       ]);
     }));
 
+  test("awards the Badges of a Game won just before signing in", () =>
+    Effect.gen(function* () {
+      const me = yield* browser;
+      yield* me.post("/api/game", EN5);
+      yield* me.post("/api/guess", { ...EN5, word: ANSWER.en5 });
+
+      yield* me.signIn();
+
+      const { badges, streak } = dataOf(Profile, yield* me.get("/api/me"));
+      expect(streak.current).toBe(1);
+      expect(badges.map(({ id }) => id)).toEqual(["first-win", "first-win-en"]);
+    }));
+
   test("keeps the Account's own Game when both have played the same Daily", () =>
     Effect.gen(function* () {
       const laptop = yield* browser;
