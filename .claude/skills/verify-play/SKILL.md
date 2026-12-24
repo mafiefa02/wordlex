@@ -17,7 +17,7 @@ and the container `wordlex-verify-play-db`, so do not start a second one.
 node .claude/skills/verify-play/stack.ts up
 ```
 
-`up` starts the database, runs the migrations, loads the 124,734 words, builds the app, and starts
+`up` starts the database, runs the migrations, loads the 182,505 words, builds the app, and starts
 it at http://localhost:3001. It returns when the API answers. After a change to the code, run `down`
 and `up` again.
 

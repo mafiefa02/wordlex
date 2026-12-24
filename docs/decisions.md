@@ -24,17 +24,24 @@ hold the database connection string. A lint rule stops browser code from importi
 
 ### 0004: How the word lists are derived
 
-`scripts/build-words.mjs` builds them. Three of its choices look like bugs:
+`scripts/build-words.mjs` builds them, and `data/README.md` credits the sources. Five of its
+choices look like bugs:
 
-- The Javanese Dictionary contains Indonesian words. The source is polluted, and
-  accepting an Indonesian word does less harm than refusing a real Javanese one. The
-  Answer Pool subtracts every Indonesian word instead.
+- The Sundanese Dictionary contains the whole Indonesian one, and the Javanese Dictionary
+  contains many Indonesian words. The languages share a lot of vocabulary, and accepting
+  an Indonesian word does less harm than refusing a real Sundanese one.
+- An Indonesian word becomes a Sundanese or Javanese Answer only if the basic vocabulary of
+  Saka-NLP 0.4.0 has it too. The Google lexicon does not count as proof, because it
+  contains Indonesian words itself.
+- Saka-NLP 0.2.8 only adds words to the Dictionary and never to the Answer Pool. Its
+  Javanese half is mostly Indonesian words, and its author has since withdrawn it.
 - The Indonesian proper-noun filter also drops real words such as `agenda`. Nobody
   reviews the pools before launch, and a blunt filter beats none. It is also what keeps
   `allah` from being served as a puzzle.
 - The English filter needs macOS, for the cased dictionary at `/usr/share/dict/web2`.
 
-No profanity list exists for Indonesian, Sundanese or Javanese.
+No public profanity list exists for Indonesian, Sundanese or Javanese. We wrote
+`data/vulgar-su-jv.txt` by hand for the last two. Indonesian has none yet.
 
 ### 0009: Unknown Words are recorded and reviewed by a speaker
 
