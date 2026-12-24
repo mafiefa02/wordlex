@@ -1,8 +1,9 @@
 import { nextDay, wordlexDay } from "@wordlex/domain/day";
+import { LANGUAGES, trackLabel } from "@wordlex/domain/track";
 import { Effect, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Subscription, UiSchema } from "effect/ui";
-import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
+import { Html, HtmlCommand, HtmlHead, HtmlSubscription } from "effect/ui/html";
 import { AccountControl } from "#account/AccountControl";
 import { Track } from "#api/Api";
 import { SIDEBAR_QUERY } from "#breakpoints";
@@ -83,7 +84,17 @@ export const HomePage = Html.component({
       matches ? HomePageMessage.ShowedSidebar() : undefined,
     ),
   ],
-  head: () => [Head.title("WordleX")],
+  // Search never reads this page. The tags are for the preview of a link pasted into a chat.
+  head: ({ props }) => [
+    Head.title("WordleX"),
+    HtmlHead.meta({ property: "og:title", content: `WordleX: ${trackLabel(props.track)}` }),
+    HtmlHead.meta({
+      property: "og:description",
+      content: `A new word every day in ${LANGUAGES.length} languages. Free, no account needed.`,
+    }),
+    HtmlHead.meta({ property: "og:image", content: `${SITE_URL}/opengraph-image.png` }),
+    HtmlHead.meta({ name: "twitter:card", content: "summary_large_image" }),
+  ],
   view: (h, { day, popup, turning }) => {
     const { track } = h.props;
     const answered = Option.getOrUndefined(AsyncResult.value(h.queries.today));

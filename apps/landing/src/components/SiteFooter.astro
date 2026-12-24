@@ -2,6 +2,8 @@
 import GitHub from "@wordlex/ui/assets/github.svg";
 import Globe from "@wordlex/ui/assets/globe.svg";
 import LinkedIn from "@wordlex/ui/assets/linkedin.svg";
+import { COPY } from "../copy.ts";
+import type { GamePage } from "../pages.ts";
 import Button from "./Button.astro";
 import Logo from "./Logo.astro";
 
@@ -12,16 +14,37 @@ const SOCIALS = [
   { label: "LinkedIn", href: "https://linkedin.com/in/mafiefa", Icon: LinkedIn, size: "size-3.5" },
   { label: "Personal Website", href: "https://afiefabd.com/", Icon: Globe, size: "size-4" },
 ];
+
+interface Props extends Pick<GamePage, "locale"> {
+  translations: readonly Pick<GamePage, "locale" | "path">[];
+}
+
+const { locale, translations } = Astro.props;
+const copy = COPY[locale];
+// Privacy and Terms are written in English only.
+const legalLang = locale === "en" ? undefined : "en";
 ---
 
 <footer class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5 pb-7 text-muted-foreground">
   <Logo size={14} />
-  <nav class="flex items-center gap-5">
-    <a class="hit hover:text-foreground" href="/privacy">
-      Privacy
+  <nav class="flex flex-wrap items-center gap-x-5 gap-y-3">
+    {translations
+      .filter((page) => page.locale !== locale)
+      .map((page) => (
+        <a
+          class="hit hover:text-foreground"
+          href={page.path}
+          lang={page.locale}
+          hreflang={page.locale}
+        >
+          {COPY[page.locale].name}
+        </a>
+      ))}
+    <a class="hit hover:text-foreground" href="/privacy" hreflang={legalLang}>
+      {copy.privacy}
     </a>
-    <a class="hit hover:text-foreground" href="/tos">
-      Terms
+    <a class="hit hover:text-foreground" href="/tos" hreflang={legalLang}>
+      {copy.terms}
     </a>
     <div class="flex items-center gap-2">
       {SOCIALS.map(({ label, href, Icon, size }) => (
@@ -31,4 +54,5 @@ const SOCIALS = [
       ))}
     </div>
   </nav>
+  <p class="w-full text-sm">{copy.notAffiliated}</p>
 </footer>

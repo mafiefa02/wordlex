@@ -9,13 +9,20 @@ import {
 } from "@wordlex/domain/track";
 import ChevronDown from "@wordlex/ui/assets/chevron-down.svg";
 import { PLAY_URL } from "astro:env/server";
+import { COPY, type Locale } from "../copy.ts";
 import Button from "./Button.astro";
 import ExampleBoard from "./ExampleBoard.astro";
 import PickerMenu from "./PickerMenu.astro";
 import Tile from "./Tile.astro";
 
-/** The Track the game opens on when a link names none. */
-const DEFAULT: Track = { language: "en", length: 5 };
+interface Props {
+  locale: Locale;
+  /** The Track the form opens on. */
+  track: Track;
+}
+
+const { locale, track: selected } = Astro.props;
+const copy = COPY[locale];
 ---
 
 {/*
@@ -31,7 +38,7 @@ const DEFAULT: Track = { language: "en", length: 5 };
 >
   <div>
     <h1 class="text-3xl text-wrap lg:text-4xl">
-      Guess a{" "}
+      {copy.headline.before}{" "}
       <span class="whitespace-nowrap">
         <button
           type="button"
@@ -40,7 +47,7 @@ const DEFAULT: Track = { language: "en", length: 5 };
           class="hit inline-flex h-[1.36em] w-[1.9em] press cursor-pointer items-center justify-center gap-[0.14em] rounded-[0.2em] bg-secondary align-[0.06em] text-[0.78em] leading-none inset-ring inset-ring-input [anchor-name:--length-menu] hover:bg-accent"
         >
           {LENGTHS.map((length) => (
-            <span data-length={length} hidden={length !== DEFAULT.length}>
+            <span data-length={length} hidden={length !== selected.length}>
               {length}
             </span>
           ))}
@@ -49,9 +56,9 @@ const DEFAULT: Track = { language: "en", length: 5 };
             aria-hidden="true"
           />
         </button>
-        -letter
+        {copy.headline.unit}
       </span>{" "}
-      <span class="whitespace-nowrap">word in</span>{" "}
+      <span class="whitespace-nowrap">{copy.headline.after}</span>{" "}
       {/* The row is the query container, so a name's Tiles can share out its width. */}
       <span class="@container mt-2 block [--cap:44px] [anchor-name:--lang-menu] lg:mt-3.5 lg:[--cap:56px]">
         <button
@@ -61,8 +68,8 @@ const DEFAULT: Track = { language: "en", length: 5 };
           class="group hit flex min-h-(--cap) press cursor-pointer items-center gap-2.5"
         >
           {LANGUAGES.map((language) => (
-            <span data-lang={language} hidden={language !== DEFAULT.language}>
-              <span class="sr-only">{LANGUAGE_NAMES[language]}</span>
+            <span data-lang={language} hidden={language !== selected.language}>
+              <span class="sr-only">{copy.headlineNames[language]}</span>
               {/* 34px is the chevron and its gap, 4px the gap between Tiles. */}
               <span
                 class="flex gap-1 [--tile:min(var(--cap),(100cqw-34px-(var(--letters)-1)*4px)/var(--letters))]"
@@ -79,14 +86,12 @@ const DEFAULT: Track = { language: "en", length: 5 };
         </button>
       </span>
     </h1>
-    <p class="mt-5 text-lg text-muted-foreground">
-      A new word every day in {LANGUAGES.length} languages. Free, no account needed.
-    </p>
+    <p class="mt-5 text-lg text-muted-foreground">{copy.tagline}</p>
     <div class="mt-7 grid gap-3">
-      <Button type="submit">Play</Button>
+      <Button type="submit">{copy.play}</Button>
       <p class="text-center text-muted-foreground tabular-nums">
-        <span data-reset-time>New words at 00:00 WIB</span>
-        <span aria-hidden="true" data-countdown></span>
+        <span data-reset-time>{copy.newWordsAt}</span>
+        <span aria-hidden="true" data-countdown={copy.newWordsIn}></span>
       </p>
     </div>
   </div>
@@ -103,15 +108,15 @@ const DEFAULT: Track = { language: "en", length: 5 };
         track={track}
         data-lang={track.language}
         data-length={track.length}
-        hidden={track.language !== DEFAULT.language || track.length !== DEFAULT.length}
+        hidden={track.language !== selected.language || track.length !== selected.length}
       />
     ))}
   </div>
 
   <PickerMenu
     name="lang"
-    label="Language"
-    selected={DEFAULT.language}
+    label={copy.language}
+    selected={selected.language}
     options={LANGUAGES.map((language) => ({
       value: language,
       label: LANGUAGE_NAMES[language],
@@ -120,9 +125,12 @@ const DEFAULT: Track = { language: "en", length: 5 };
   />
   <PickerMenu
     name="length"
-    label="Word length"
-    selected={String(DEFAULT.length)}
-    options={LENGTHS.map((length) => ({ value: String(length), label: `${length} letters` }))}
+    label={copy.wordLength}
+    selected={String(selected.length)}
+    options={LENGTHS.map((length) => ({
+      value: String(length),
+      label: `${length} ${copy.letters}`,
+    }))}
   />
 </form>
 
@@ -152,11 +160,12 @@ const DEFAULT: Track = { language: "en", length: 5 };
   }
 
   const resetTime = document.querySelector("[data-reset-time]");
-  const countdown = document.querySelector("[data-countdown]");
+  const countdown = document.querySelector<HTMLElement>("[data-countdown]");
   if (resetTime && countdown) {
+    const label = countdown.dataset.countdown;
     const tick = () => {
       const left = dayEndsAt(wordlexDay()).getTime() - Date.now();
-      countdown.textContent = `New words in ${new Date(left).toISOString().slice(11, 19)}`;
+      countdown.textContent = `${label} ${new Date(left).toISOString().slice(11, 19)}`;
     };
     // A screen reader keeps the fixed time. Only the eye gets the ticking one.
     resetTime.classList.add("sr-only");

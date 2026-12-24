@@ -2,13 +2,14 @@ import type { WordlexDay } from "@wordlex/domain/day";
 import type { Mark } from "@wordlex/domain/mark";
 import { guessBudget, type Track, trackLabel } from "@wordlex/domain/track";
 import type { Board } from "#api/Api";
+import { trackHref } from "#routes";
 
 /*
   What a finished Game says when it leaves the app, as text or as an image. Neither one carries
   letters or the Answer, not even after rollover (ADR 0028).
 */
 
-/** Where a share sends its reader. */
+/** Where the game is, as a Player would type it. */
 export const PLAY_ADDRESS = "play.wordlex.afiefabd.com";
 
 const SQUARE: Record<Mark, string> = { exact: "🟩", present: "🟨", absent: "⬛" };
@@ -32,5 +33,6 @@ export const shareText = (board: Board, track: Track) =>
     "",
     ...board.guesses.map(({ marks }) => marks.map((mark) => SQUARE[mark]).join("")),
     "",
-    PLAY_ADDRESS,
+    // The default Track is the bare address, without a slash at the end.
+    `${PLAY_ADDRESS}${trackHref(track)}`.replace(/\/$/, ""),
   ].join("\n");
