@@ -2,13 +2,12 @@
 import type { Mark } from "@wordlex/domain/mark";
 import type { HTMLAttributes } from "astro/types";
 
-/** `key` is a Tile you can press, `empty` a row nobody has filled yet. */
-const LOOKS: Record<Mark | "key" | "empty", string> = {
+/** `key` is a Tile you can press. */
+const LOOKS: Record<Mark | "key", string> = {
   exact: "bg-exact text-exact-foreground",
   present: "bg-present text-present-foreground",
   absent: "bg-absent text-absent-foreground",
   key: "bg-secondary inset-ring inset-ring-input group-hover:bg-accent",
-  empty: "inset-ring inset-ring-input",
 };
 
 type Props = { look: keyof typeof LOOKS } & HTMLAttributes<"span">;

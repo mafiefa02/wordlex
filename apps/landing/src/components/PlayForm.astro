@@ -82,9 +82,9 @@ const DEFAULT: Track = { language: "en", length: 5 };
     <p class="mt-5 text-lg text-muted-foreground">
       A new word every day in {LANGUAGES.length} languages. Free, no account needed.
     </p>
-    <div class="mt-7 flex items-center gap-4">
+    <div class="mt-7 grid gap-3">
       <Button type="submit">Play</Button>
-      <p class="text-muted-foreground tabular-nums">
+      <p class="text-center text-muted-foreground tabular-nums">
         <span data-reset-time>New words at 00:00 WIB</span>
         <span aria-hidden="true" data-countdown></span>
       </p>
@@ -92,11 +92,10 @@ const DEFAULT: Track = { language: "en", length: 5 };
   </div>
 
   {/*
-    A board of five has the tallest Tiles, so its height is held for all three: 6 rows, or the 3
-    that a phone shows.
+    A board of five has the tallest Tiles, so the height of its 3 rows is held for all lengths.
   */}
   <div
-    class="grid min-h-[calc(var(--board)*0.6-2px)] w-(--board) content-end [--board:min(300px,100vw-32px)] max-sm:order-first sm:min-h-[calc(var(--board)*1.2+1px)] sm:content-center sm:[--board:264px] lg:[--board:320px]"
+    class="grid min-h-[calc(var(--board)*0.6-2px)] w-(--board) content-end [--board:min(300px,100vw-32px)] max-sm:order-first sm:content-center sm:[--board:264px] lg:[--board:320px]"
     aria-hidden="true"
   >
     {TRACKS.map((track) => (
