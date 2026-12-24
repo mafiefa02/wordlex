@@ -1,0 +1,167 @@
+---
+import {
+  LANGUAGE_NAMES,
+  LANGUAGES,
+  LENGTHS,
+  SHORT_NAMES,
+  type Track,
+  TRACKS,
+} from "@wordlex/domain/track";
+import ChevronDown from "@wordlex/ui/assets/chevron-down.svg";
+import { PLAY_URL } from "astro:env/server";
+import Button from "./Button.astro";
+import ExampleBoard from "./ExampleBoard.astro";
+import PickerMenu from "./PickerMenu.astro";
+import Tile from "./Tile.astro";
+
+/** The Track the game opens on when a link names none. */
+const DEFAULT: Track = { language: "en", length: 5 };
+---
+
+{/*
+  The form is the only state. Without JavaScript, Play still opens the chosen Track. Whatever shows
+  the choice is rendered once per option with `data-lang` or `data-length`, and the script hides
+  the rest.
+*/}
+<form
+  method="get"
+  action={PLAY_URL}
+  class="group/form grid items-center gap-7 pt-4 pb-10 sm:grid-cols-[1fr_auto] sm:gap-8 sm:pt-8 sm:pb-12 lg:gap-12 lg:pt-12 lg:pb-16"
+  data-play-form
+>
+  <div>
+    <h1 class="text-3xl text-wrap lg:text-4xl">
+      Guess a{" "}
+      <span class="whitespace-nowrap">
+        <button
+          type="button"
+          popovertarget="length-menu"
+          aria-describedby="length-menu-label"
+          class="press hit inline-flex h-[1.36em] w-[1.9em] cursor-pointer items-center justify-center gap-[0.14em] rounded-[0.2em] bg-secondary align-[0.06em] text-[0.78em] leading-none inset-ring inset-ring-input [anchor-name:--length-menu] hover:bg-accent"
+        >
+          {LENGTHS.map((length) => (
+            <span data-length={length} hidden={length !== DEFAULT.length}>
+              {length}
+            </span>
+          ))}
+          <ChevronDown
+            class="size-4 shrink-0 stroke-[2.25] text-muted-foreground"
+            aria-hidden="true"
+          />
+        </button>
+        -letter
+      </span>{" "}
+      <span class="whitespace-nowrap">word in</span>{" "}
+      {/* The row is the query container, so a name's Tiles can share out its width. */}
+      <span class="@container mt-2 block [--cap:44px] [anchor-name:--lang-menu] lg:mt-3.5 lg:[--cap:56px]">
+        <button
+          type="button"
+          popovertarget="lang-menu"
+          aria-describedby="lang-menu-label"
+          class="group press hit flex min-h-(--cap) cursor-pointer items-center gap-2.5"
+        >
+          {LANGUAGES.map((language) => (
+            <span data-lang={language} hidden={language !== DEFAULT.language}>
+              <span class="sr-only">{LANGUAGE_NAMES[language]}</span>
+              {/* 34px is the chevron and its gap, 4px the gap between Tiles. */}
+              <span
+                class="flex gap-1 [--tile:min(var(--cap),(100cqw-34px-(var(--letters)-1)*4px)/var(--letters))]"
+                style={{ "--letters": SHORT_NAMES[language].length }}
+                aria-hidden="true"
+              >
+                {[...SHORT_NAMES[language].toUpperCase()].map((letter) => (
+                  <Tile look="key">{letter}</Tile>
+                ))}
+              </span>
+            </span>
+          ))}
+          <ChevronDown class="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      </span>
+    </h1>
+    <p class="mt-5 text-lg text-muted-foreground">
+      A new word every day in {LANGUAGES.length} languages. Free, no account needed.
+    </p>
+    <div class="mt-7 flex items-center gap-4">
+      <Button type="submit">Play</Button>
+      <p class="text-muted-foreground tabular-nums">
+        <span data-reset-time>New words at 00:00 WIB</span>
+        <span aria-hidden="true" data-countdown></span>
+      </p>
+    </div>
+  </div>
+
+  {/*
+    A board of five has the tallest Tiles, so its height is held for all three: 6 rows, or the 3
+    that a phone shows.
+  */}
+  <div
+    class="grid min-h-[calc(var(--board)*0.6-2px)] w-(--board) content-end [--board:min(300px,100vw-32px)] max-sm:order-first sm:min-h-[calc(var(--board)*1.2+1px)] sm:content-center sm:[--board:264px] lg:[--board:320px]"
+    aria-hidden="true"
+  >
+    {TRACKS.map((track) => (
+      <ExampleBoard
+        track={track}
+        data-lang={track.language}
+        data-length={track.length}
+        hidden={track.language !== DEFAULT.language || track.length !== DEFAULT.length}
+      />
+    ))}
+  </div>
+
+  <PickerMenu
+    name="lang"
+    label="Language"
+    selected={DEFAULT.language}
+    options={LANGUAGES.map((language) => ({
+      value: language,
+      label: LANGUAGE_NAMES[language],
+      letter: SHORT_NAMES[language].slice(0, 1),
+    }))}
+  />
+  <PickerMenu
+    name="length"
+    label="Word length"
+    selected={String(DEFAULT.length)}
+    options={LENGTHS.map((length) => ({ value: String(length), label: `${length} letters` }))}
+  />
+</form>
+
+<script>
+  import { dayEndsAt, wordlexDay } from "@wordlex/domain/day";
+
+  const form = document.querySelector<HTMLFormElement>("[data-play-form]");
+  if (form) {
+    const showChoice = () => {
+      const choice = new FormData(form);
+      for (const variant of form.querySelectorAll<HTMLElement>("[data-lang], [data-length]")) {
+        const { lang, length } = variant.dataset;
+        variant.hidden =
+          (lang !== undefined && lang !== choice.get("lang")) ||
+          (length !== undefined && length !== choice.get("length"));
+      }
+    };
+
+    form.addEventListener("change", () => {
+      // The Tiles turn over for a choice, not when the page loads.
+      form.dataset.picked = "";
+      showChoice();
+    });
+    showChoice();
+    // The browser puts the radios back after a reload or the back button, without a `change`.
+    window.addEventListener("pageshow", showChoice);
+  }
+
+  const resetTime = document.querySelector("[data-reset-time]");
+  const countdown = document.querySelector("[data-countdown]");
+  if (resetTime && countdown) {
+    const tick = () => {
+      const left = dayEndsAt(wordlexDay()).getTime() - Date.now();
+      countdown.textContent = `New words in ${new Date(left).toISOString().slice(11, 19)}`;
+    };
+    // A screen reader keeps the fixed time. Only the eye gets the ticking one.
+    resetTime.classList.add("sr-only");
+    tick();
+    setInterval(tick, 1000);
+  }
+</script>

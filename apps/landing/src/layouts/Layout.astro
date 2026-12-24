@@ -1,5 +1,7 @@
 ---
 import { themeInitScript } from "@wordlex/ui/theme";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
 import { canonicalUrl } from "../canonical.ts";
 import "../styles.css";
 
@@ -16,7 +18,7 @@ const imageAlt = "WordleX — a daily word game in four languages";
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark" class="h-full antialiased">
+<html lang="en" data-theme="dark" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -46,7 +48,20 @@ const imageAlt = "WordleX — a daily word game in four languages";
     <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" type="image/png" />
     <script is:inline set:html={themeInitScript} />
   </head>
-  <body class="flex min-h-full flex-col">
-    <slot />
+  <body>
+    <a
+      class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-3 focus:z-10 focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-background"
+      href="#main"
+    >
+      Skip to content
+    </a>
+    {/* 960px of content between the paddings, for every page. */}
+    <div class="mx-auto flex min-h-dvh max-w-[1008px] flex-col px-4 sm:px-6">
+      <SiteHeader />
+      <main id="main" class="flex-1">
+        <slot />
+      </main>
+      <SiteFooter />
+    </div>
   </body>
 </html>

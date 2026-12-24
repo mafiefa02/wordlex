@@ -256,13 +256,19 @@ The profile page gets one thin calendar per language, stacked. Small spaces get 
 calendar shaded by total Games. Do not use hue for the language: it hides mixed days and
 fails for colour-blind readers. The graphs are not built yet.
 
-### 0016: One UI package, and Marks told apart by lightness
+### 0016: Two sets of tokens for now, and one set of Marks
 
-Both apps take their tokens, fonts and artwork from `packages/ui`. It is CSS and plain files,
-because Astro and Effect UI have no component format in common. The three Marks differ in
-lightness as well as hue, so they survive greyscale. Keep that, and a 4.5:1 contrast,
-when you change them. The rest of the interface is neutral so that the four language
-colours stand out.
+The landing site is on `@afiefabd/design`. `apps/play` stays on the older tokens in
+`packages/ui` until its own redesign. Both apps share the Marks in `packages/ui`, so a Tile has the
+same colours on the home page and on the board. `packages/ui` is CSS and plain files, because Astro
+and Effect UI have no component format in common.
+
+The three Marks differ in lightness as well as hue, so they survive greyscale. Keep that, and a
+4.5:1 contrast, when you change them.
+
+On the landing site, languages are told apart by name, written in Tiles, and never by colour. Hues
+run out as languages are added, and one of the four equalled the `present` Mark. `apps/play` still
+uses the four language colours until its redesign.
 
 ### 0028: A share never carries the Answer
 

@@ -1,0 +1,29 @@
+---
+import type { Mark } from "@wordlex/domain/mark";
+import type { HTMLAttributes } from "astro/types";
+
+/** `key` is a Tile you can press, `empty` a row nobody has filled yet. */
+const LOOKS: Record<Mark | "key" | "empty", string> = {
+  exact: "bg-exact text-exact-foreground",
+  present: "bg-present text-present-foreground",
+  absent: "bg-absent text-absent-foreground",
+  key: "bg-secondary inset-ring inset-ring-input group-hover:bg-accent",
+  empty: "inset-ring inset-ring-input",
+};
+
+type Props = { look: keyof typeof LOOKS } & HTMLAttributes<"span">;
+
+const { look, class: className, ...attributes } = Astro.props;
+---
+
+{/* The parent sets `--tile`, the edge. The letter takes up more of a small Tile, to stay readable. */}
+<span
+  class:list={[
+    "grid size-(--tile) shrink-0 place-items-center rounded-[14%] text-[length:max(var(--tile)*0.46,min(var(--tile)*0.62,14px))] leading-none font-bold tracking-normal",
+    LOOKS[look],
+    className,
+  ]}
+  {...attributes}
+>
+  <slot />
+</span>
