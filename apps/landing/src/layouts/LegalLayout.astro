@@ -15,7 +15,7 @@ const updatedOn = new Date(updated).toLocaleDateString("en-GB", {
 });
 ---
 
-<Layout title={title} description={description}>
+<Layout title={`${title} — WordleX`} description={description}>
   <div class="max-w-[640px] py-10 sm:py-12">
     <h1 class="text-3xl">{title}</h1>
     <p class="mt-2 text-muted-foreground">Last updated {updatedOn}</p>

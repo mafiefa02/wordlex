@@ -4,32 +4,53 @@ import { themeInitScript } from "@wordlex/ui/theme";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import { canonicalUrl } from "../canonical.ts";
+import { COPY, type Locale } from "../copy.ts";
+import type { GamePage } from "../pages.ts";
 import "../styles.css";
 
 interface Props {
-  /** Leave it out on the home page, whose title is the site's name alone. */
-  title?: string;
+  locale?: Locale;
+  /** The whole `<title>`, with the site's name in it. */
+  title: string;
   description: string;
+  /** Every page about the same topic, this one included. */
+  translations?: readonly Pick<GamePage, "locale" | "path">[];
 }
 
-const { title, description } = Astro.props;
-const fullTitle = title ? `${title} — WordleX` : "WordleX";
+const { locale = "en", title, description, translations = [] } = Astro.props;
+const copy = COPY[locale];
+// Search engines ignore `hreflang` unless every translation names all of them, itself included.
+const alternates =
+  translations.length > 1
+    ? translations.flatMap(({ locale: hreflang, path }) => {
+        const href = canonicalUrl(path);
+        return hreflang === "en"
+          ? [
+              { hreflang, href },
+              { hreflang: "x-default", href },
+            ]
+          : [{ hreflang, href }];
+      })
+    : [];
 const image = canonicalUrl("/opengraph-image.png");
 const imageAlt = `WordleX — a daily word game in ${LANGUAGES.length} languages`;
 ---
 
 <!doctype html>
-<html lang="en" class="dark">
+<html lang={locale} class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{fullTitle}</title>
+    <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl(Astro.url.pathname)} />
-    <meta property="og:title" content={fullTitle} />
+    {alternates.map(({ hreflang, href }) => (
+      <link rel="alternate" hreflang={hreflang} href={href} />
+    ))}
+    <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:site_name" content="WordleX" />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content={copy.ogLocale} />
     <meta property="og:type" content="website" />
     <meta property="og:image" content={image} />
     <meta property="og:image:type" content="image/png" />
@@ -37,7 +58,7 @@ const imageAlt = `WordleX — a daily word game in ${LANGUAGES.length} languages
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={imageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={image} />
     <meta name="twitter:image:type" content="image/png" />
@@ -50,21 +71,22 @@ const imageAlt = `WordleX — a daily word game in ${LANGUAGES.length} languages
     <link rel="icon" href="/icon.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" type="image/png" />
     <script is:inline set:html={themeInitScript} />
+    <slot name="head" />
   </head>
   <body>
     <a
       class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-3 focus:z-10 focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-background"
       href="#main"
     >
-      Skip to content
+      {copy.skipToContent}
     </a>
     {/* 960px of content between the paddings, for every page. */}
     <div class="mx-auto flex min-h-dvh max-w-[1008px] flex-col px-4 sm:px-6">
-      <SiteHeader />
+      <SiteHeader locale={locale} />
       <main id="main" class="flex-1">
         <slot />
       </main>
-      <SiteFooter />
+      <SiteFooter locale={locale} translations={translations} />
     </div>
   </body>
 </html>

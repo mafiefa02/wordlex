@@ -1,10 +1,16 @@
 ---
+import type { Locale } from "../copy.ts";
+import { homePath } from "../pages.ts";
 import Logo from "./Logo.astro";
 import ThemeToggle from "./ThemeToggle.astro";
+
+interface Props {
+  locale: Locale;
+}
 ---
 
 <header class="flex h-14 items-center justify-between">
-  <a class="hit flex" href="/" aria-label="WordleX home">
+  <a class="hit flex" href={homePath(Astro.props.locale)} aria-label="WordleX">
     <Logo size={20} />
   </a>
   <ThemeToggle />

@@ -1,0 +1,87 @@
+{
+  "en": {
+    "5": {
+      "words": ["rates", "tears", "tales"],
+      "letters": ["e", "s", "a", "r", "o"],
+      "accepted": 15921
+    },
+    "6": {
+      "words": ["sorted", "traces", "serial"],
+      "letters": ["e", "r", "s", "a", "t"],
+      "accepted": 29874
+    },
+    "7": {
+      "words": ["parties", "pirates", "senator"],
+      "letters": ["e", "i", "r", "s", "n"],
+      "accepted": 41998
+    }
+  },
+  "id": {
+    "5": {
+      "words": ["sakit", "kasar", "sikat"],
+      "letters": ["a", "i", "k", "u", "s"],
+      "accepted": 8578
+    },
+    "6": {
+      "words": ["tarian", "rantai", "santai"],
+      "letters": ["a", "n", "e", "i", "r"],
+      "accepted": 9362
+    },
+    "7": {
+      "words": ["menatap", "masukan", "pemakan"],
+      "letters": ["a", "e", "n", "r", "i"],
+      "accepted": 11500
+    }
+  },
+  "su": {
+    "5": {
+      "words": ["heran", "narik", "manuk"],
+      "letters": ["a", "u", "e", "n", "i"],
+      "accepted": 11938
+    },
+    "6": {
+      "words": ["karung", "kaumna", "narima"],
+      "letters": ["a", "n", "u", "i", "g"],
+      "accepted": 13760
+    },
+    "7": {
+      "words": ["kalerna", "gerakna", "patugas"],
+      "letters": ["a", "n", "i", "e", "u"],
+      "accepted": 16243
+    }
+  },
+  "jv": {
+    "5": {
+      "words": ["taken", "narik", "tekan"],
+      "letters": ["a", "e", "n", "u", "i"],
+      "accepted": 9108
+    },
+    "6": {
+      "words": ["nekani", "mateni", "mangke"],
+      "letters": ["a", "n", "e", "i", "g"],
+      "accepted": 9815
+    },
+    "7": {
+      "words": ["kaitane", "gantine", "tangane"],
+      "letters": ["a", "n", "e", "i", "g"],
+      "accepted": 9474
+    }
+  },
+  "af": {
+    "5": {
+      "words": ["seker", "skree", "kerse"],
+      "letters": ["e", "s", "r", "o", "a"],
+      "accepted": 3556
+    },
+    "6": {
+      "words": ["gereis", "getrek", "gesoen"],
+      "letters": ["e", "r", "g", "s", "o"],
+      "accepted": 7389
+    },
+    "7": {
+      "words": ["geslote", "tegnies", "persone"],
+      "letters": ["e", "r", "s", "i", "o"],
+      "accepted": 12841
+    }
+  }
+}

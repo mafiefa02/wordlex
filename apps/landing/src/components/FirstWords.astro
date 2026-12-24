@@ -1,0 +1,56 @@
+---
+import { LANGUAGE_NAMES, type Track } from "@wordlex/domain/track";
+import { COPY, type Locale } from "../copy.ts";
+import FIRST_WORDS from "../first-words.json";
+
+interface Props {
+  locale: Locale;
+  /** One row each. They share either their language or their length. */
+  tracks: readonly Track[];
+}
+
+const { locale, tracks } = Astro.props;
+const copy = COPY[locale];
+const byLanguage = new Set(tracks.map(({ language }) => language)).size > 1;
+---
+
+{/* The three words stack on a phone, where 7 letters times three is wider than the screen. */}
+<table class="mt-5 w-full text-left">
+  <thead class="text-muted-foreground">
+    <tr>
+      <th scope="col">
+        <span class="sr-only">{byLanguage ? copy.language : copy.wordLength}</span>
+      </th>
+      <th scope="col">
+        <span class="sr-only">{copy.firstWords}</span>
+      </th>
+      <th scope="col" class="pb-2 font-normal">
+        {copy.commonLetters}
+      </th>
+    </tr>
+  </thead>
+  <tbody>
+    {tracks.map(({ language, length }) => {
+      const { words, letters } = FIRST_WORDS[language][length];
+      return (
+        <tr class="border-t border-border align-top">
+          <th
+            scope="row"
+            class="py-3 pr-4 font-normal"
+            lang={byLanguage && language !== locale ? language : undefined}
+          >
+            {byLanguage ? LANGUAGE_NAMES[language] : `${length} ${copy.letters}`}
+          </th>
+          <td class="py-3 pr-4" lang={language === locale ? undefined : language}>
+            <ul class="grid gap-x-5 font-semibold uppercase md:flex">
+              {words.map((word) => (
+                <li>{word}</li>
+              ))}
+            </ul>
+          </td>
+          <td class="py-3 whitespace-nowrap uppercase">{letters.join(" ")}</td>
+        </tr>
+      );
+    })}
+  </tbody>
+</table>

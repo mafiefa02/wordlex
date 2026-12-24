@@ -1,0 +1,112 @@
+---
+import type { Mark } from "@wordlex/domain/mark";
+import type { GetStaticPaths } from "astro";
+import FirstWords from "../components/FirstWords.astro";
+import PlayForm from "../components/PlayForm.astro";
+import Tile from "../components/Tile.astro";
+import { COPY } from "../copy.ts";
+import Layout from "../layouts/Layout.astro";
+import { GAME_PAGES, type GamePage } from "../pages.ts";
+import { structuredData } from "../structured-data.ts";
+
+export const getStaticPaths = (() =>
+  GAME_PAGES.map((page) => ({
+    // `undefined` is how a rest route names `/`.
+    params: { path: page.path.slice(1) || undefined },
+    props: { page },
+  }))) satisfies GetStaticPaths;
+
+interface Props {
+  page: GamePage;
+}
+
+const { page } = Astro.props;
+const { locale, about } = page;
+const copy = COPY[locale];
+
+const MARKS: { mark: Mark; letter: string }[] = [
+  { mark: "exact", letter: "P" },
+  { mark: "present", letter: "A" },
+  { mark: "absent", letter: "R" },
+];
+
+const translations = GAME_PAGES.filter(({ topic }) => topic === page.topic);
+const more = GAME_PAGES.filter((other) => other.locale === locale && other !== page);
+
+const SECTION =
+  "grid gap-4 border-t border-border py-10 text-base sm:grid-cols-[140px_1fr] sm:gap-6 lg:grid-cols-[200px_1fr]";
+---
+
+<Layout
+  locale={locale}
+  title={page.title}
+  description={page.description}
+  translations={translations}
+>
+  <script is:inline slot="head" type="application/ld+json" set:html={structuredData(page)} />
+
+  <PlayForm locale={locale} track={page.track} />
+
+  {about && (
+    <section class={SECTION}>
+      <h2 class="text-xl">{about.heading}</h2>
+      <div class="grid max-w-[60ch] gap-4 text-muted-foreground">
+        {about.text.map((paragraph) => (
+          <p>{paragraph}</p>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section class="border-t border-border py-10 text-base">
+    <h2 class="text-xl">{copy.howToPlay}</h2>
+    <ul class="mt-5 grid gap-3 [--tile:40px] sm:grid-cols-3 lg:gap-6">
+      {MARKS.map(({ mark, letter }) => (
+        <li class="flex items-center gap-3">
+          <Tile look={mark} aria-hidden="true">
+            {letter}
+          </Tile>
+          {copy.marks[mark]}
+        </li>
+      ))}
+    </ul>
+    <p class="mt-5 text-muted-foreground">{copy.guessBudget}</p>
+  </section>
+
+  <section class={SECTION}>
+    <h2 class="text-xl">{copy.firstWords}</h2>
+    <div>
+      <p class="max-w-[60ch] text-muted-foreground">{copy.firstWordsNote}</p>
+      <FirstWords locale={locale} tracks={page.tracks} />
+    </div>
+  </section>
+
+  <section class={SECTION}>
+    <h2 class="text-xl">{copy.questions}</h2>
+    <dl class="grid gap-5">
+      {page.questions.map(({ q, a }) => (
+        <div>
+          <dt class="font-semibold">{q}</dt>
+          <dd class="mt-0.5 max-w-[60ch] text-muted-foreground">{a}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  {more.length > 0 && (
+    <nav class={SECTION} aria-labelledby="more">
+      <h2 id="more" class="text-xl">
+        {copy.more}
+      </h2>
+      <ul class="flex flex-wrap content-start gap-x-5 gap-y-3">
+        {more.map(({ path, link }) => (
+          <li>
+            <a class="hit underline underline-offset-2" href={path}>
+              {link}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )}
+</Layout>
