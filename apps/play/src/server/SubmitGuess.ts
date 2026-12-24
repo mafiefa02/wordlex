@@ -1,3 +1,4 @@
+import { fold } from "@wordlex/domain/fold";
 import { score } from "@wordlex/domain/score";
 import { guessBudget, type Track } from "@wordlex/domain/track";
 import { Effect } from "effect";
@@ -6,16 +7,6 @@ import { GameOver, IdempotencyKeyReused, MalformedWord, NoGameToken } from "#api
 import { awardBadges } from "#server/Badges";
 import { readBoard, type Standing, todaysDaily } from "#server/Daily";
 import { gameForRequest, transactAsPlayer } from "#server/Games";
-
-/**
- * Lowercases and strips accents. **This must agree with `fold` in `scripts/build-words.mjs`**,
- * which made the Dictionary's keys. If they differ, real words are recorded as Unknown Words.
- */
-const fold = (word: string) =>
-  word
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 
 /** One submission against today's Daily, in one transaction with the Game locked. */
 export const submitGuess = Effect.fn("submitGuess")(function* (
@@ -86,15 +77,9 @@ const spendGuess = Effect.fn("spendGuess")(function* (
   // The Answer is always a legal Guess. A reviewer can reject the word of a Daily that is already
   // live, and without this nobody could win it (ADR 0019).
   if (!known && typed !== daily.word) {
-    // It spends no row, and the unique indexes collapse a repeat, so it needs no key (ADR 0024).
+    // It spends no row, and the primary key collapses a repeat, so it needs no key (ADR 0024).
     yield* sql`
-      insert into unknown_word_attempt ${sql.insert({
-        language: track.language,
-        length: track.length,
-        word: typed,
-        player_id: game.playerId,
-        game_id: game.id,
-      })}
+      insert into unknown_word_attempt (game_id, word) values (${game.id}, ${typed})
       on conflict do nothing
     `;
     return { outcome: "unknown_word" as const, word: typed, game: board };

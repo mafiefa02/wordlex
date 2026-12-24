@@ -57,6 +57,24 @@ describeApi("signing in", (test) => {
       expect(badges.map(({ id }) => id)).toEqual(["first-win", "first-win-en"]);
     }));
 
+  test("counts one person once for a word they typed before and after signing in", () =>
+    Effect.gen(function* () {
+      const me = yield* browser;
+      yield* me.post("/api/game", EN5);
+      yield* me.post("/api/guess", { ...EN5, word: "zzzzz" });
+      yield* me.signIn();
+      yield* me.post("/api/guess", { ...EN5, word: "zzzzz" });
+
+      // The weight of a Candidate, as ADR 0009 defines it.
+      const sql = yield* SqlClient.SqlClient;
+      const [typed] = yield* sql`
+        select count(distinct coalesce(game.player_id, game.id))::int as people,
+          count(game.player_id)::int as signed_in
+        from unknown_word_attempt join game on game.id = game_id where word = 'zzzzz'
+      `;
+      expect(typed).toEqual({ people: 1, signed_in: 1 });
+    }));
+
   test("keeps the Account's own Game when both have played the same Daily", () =>
     Effect.gen(function* () {
       const laptop = yield* browser;

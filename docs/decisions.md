@@ -39,9 +39,12 @@ No profanity list exists for Indonesian, Sundanese or Javanese.
 ### 0009: Unknown Words are recorded and reviewed by a speaker
 
 A Candidate's weight is the number of distinct Players who typed it, not the number of
-attempts. Nothing is added to the Dictionary automatically, because that is how
-Indonesian would leak into Javanese. Do not cap how many one Game can record: a
-Sundanese speaker who hits many rejections is the best evidence we get.
+attempts. An attempt stores only its Game, because the Game knows the Track and the Player.
+The weight is `count(distinct coalesce(game.player_id, game.id))`.
+
+Nothing is added to the Dictionary automatically, because that is how Indonesian would leak
+into Javanese. Do not cap how many one Game can record: a Sundanese speaker who hits many
+rejections is the best evidence we get.
 
 ### 0012: Answer Pools ship unreviewed and are cleaned from play
 
@@ -97,6 +100,9 @@ Player adds at most twelve Games a day, so the query is cheap.
 
 ### 0011: Badges reward breadth and persistence
 
+The Badges are a list in `apps/play/src/server/Badges.ts`, names included. Nobody edits them
+without a deploy, because each one needs code that earns it.
+
 No Badge rewards speed, a high win rate or a low Guess count. A "solved in one" Badge
 would make it worth playing anonymously first to learn the Answer (0010).
 
@@ -140,9 +146,9 @@ Otherwise four presses of Play would earn "Four Languages".
 ### 0027: Signing in carries over today's Games only
 
 Tokens expire at rollover, so there is nothing older to claim. If the Account already
-has a Game for that Daily, the Account's Game wins and the other stays anonymous.
-Unknown Words stay anonymous too. A failure in either step must never block the
-sign-in.
+has a Game for that Daily, the Account's Game wins and the other stays anonymous. An Unknown
+Word follows its Game, so a word typed before and after signing in counts as one person. A
+failure in either step must never block the sign-in.
 
 ## The API
 

@@ -1,7 +1,7 @@
 import { type WordlexDay, wordlexDay } from "@wordlex/domain/day";
 import { streak } from "@wordlex/domain/streak";
 import { type Language, LANGUAGES, type Length } from "@wordlex/domain/track";
-import { Array, DateTime, Effect, Record } from "effect";
+import { Array, DateTime, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
 /** One of a Player's Games, flattened to what a Badge can ask about. */
@@ -37,29 +37,96 @@ const wonIn = (language: Language) => (history: History) =>
 const wonForDays = (days: number) => (history: History, today: WordlexDay) =>
   streak(daysOf(won(history)), today).longest >= days;
 
-/**
- * Every Badge, as the question that earns it (ADR 0011). Each is asked of the Player's whole
- * history every time, so a Badge added later is awarded for what they already did. The ids match
- * the rows of the `badge` table.
- */
-export const BADGES: Readonly<Record<string, (history: History, today: WordlexDay) => boolean>> = {
-  "first-win": (history) => won(history).length > 0,
-  "first-win-en": wonIn("en"),
-  "first-win-id": wonIn("id"),
-  "first-win-su": wonIn("su"),
-  "first-win-jv": wonIn("jv"),
-  "all-four-in-a-day": (history) => inOneDay(history, languageOf, 4),
-  "full-house": (history) => inOneDay(history, trackOf, 12),
-  "all-twelve-tracks": (history) => distinct(played(history), trackOf) === 12,
-  "streak-7": wonForDays(7),
-  "streak-30": wonForDays(30),
-  "streak-100": wonForDays(100),
-  "week-of-one": (history, today) =>
-    LANGUAGES.some((language) => {
-      const days = daysOf(played(history).filter((game) => game.language === language));
-      return streak(days, today).longest >= 7;
-    }),
+type Badge = {
+  id: string;
+  name: string;
+  description: string;
+  isEarned: (history: History, today: WordlexDay) => boolean;
 };
+
+/**
+ * Every Badge, with the question that earns it (ADR 0011). Each is asked of the Player's whole
+ * history every time, so a Badge added later is awarded for what they already did. `badge_award`
+ * holds the ids, so an id never changes.
+ */
+export const BADGES: ReadonlyArray<Badge> = [
+  {
+    id: "first-win",
+    name: "First Word",
+    description: "Won your first Game.",
+    isEarned: (history) => won(history).length > 0,
+  },
+  {
+    id: "first-win-en",
+    name: "English",
+    description: "Won your first English Game.",
+    isEarned: wonIn("en"),
+  },
+  {
+    id: "first-win-id",
+    name: "Bahasa Indonesia",
+    description: "Won your first Indonesian Game.",
+    isEarned: wonIn("id"),
+  },
+  {
+    id: "first-win-su",
+    name: "Basa Sunda",
+    description: "Won your first Sundanese Game.",
+    isEarned: wonIn("su"),
+  },
+  {
+    id: "first-win-jv",
+    name: "Basa Jawa",
+    description: "Won your first Javanese Game.",
+    isEarned: wonIn("jv"),
+  },
+  {
+    id: "all-four-in-a-day",
+    name: "Four Languages",
+    description: "Played all four languages in one WordleX Day.",
+    isEarned: (history) => inOneDay(history, languageOf, 4),
+  },
+  {
+    id: "streak-7",
+    name: "Seven Days",
+    description: "A Streak of seven days.",
+    isEarned: wonForDays(7),
+  },
+  {
+    id: "streak-30",
+    name: "Thirty Days",
+    description: "A Streak of thirty days.",
+    isEarned: wonForDays(30),
+  },
+  {
+    id: "streak-100",
+    name: "Hundred Days",
+    description: "A Streak of a hundred days.",
+    isEarned: wonForDays(100),
+  },
+  {
+    id: "all-twelve-tracks",
+    name: "Every Track",
+    description: "Played all twelve Tracks at least once.",
+    isEarned: (history) => distinct(played(history), trackOf) === 12,
+  },
+  {
+    id: "full-house",
+    name: "Full House",
+    description: "Played all twelve Dailies in one WordleX Day.",
+    isEarned: (history) => inOneDay(history, trackOf, 12),
+  },
+  {
+    id: "week-of-one",
+    name: "Devotion",
+    description: "Seven days in a row on one language.",
+    isEarned: (history, today) =>
+      LANGUAGES.some((language) => {
+        const days = daysOf(played(history).filter((game) => game.language === language));
+        return streak(days, today).longest >= 7;
+      }),
+  },
+];
 
 /** Every Game a Player has had, oldest first. Streaks and Badges are both read from this. */
 export const playerHistory = Effect.fn("playerHistory")(function* (playerId: string) {
@@ -77,16 +144,17 @@ export const playerHistory = Effect.fn("playerHistory")(function* (playerId: str
 export const awardBadges = Effect.fn("awardBadges")(function* (playerId: string) {
   const history = yield* playerHistory(playerId);
   const today = wordlexDay(yield* DateTime.nowAsDate);
-  const earned = Record.keys(Record.filter(BADGES, (isEarned) => isEarned(history, today)));
+  const earned = BADGES.filter(({ isEarned }) => isEarned(history, today));
   if (!Array.isReadonlyArrayNonEmpty(earned)) return [];
 
   const sql = yield* SqlClient.SqlClient;
-  return yield* sql<{ id: string; name: string; description: string }>`
-    with awarded as (
-      insert into badge_award ${sql.insert(Array.map(earned, (badge) => ({ player_id: playerId, badge })))}
-      on conflict do nothing
-      returning badge
-    )
-    select id, name, description from badge where id in (select badge from awarded) order by id
+  const awarded = yield* sql<{ badge: string }>`
+    insert into badge_award ${sql.insert(Array.map(earned, ({ id }) => ({ player_id: playerId, badge: id })))}
+    on conflict do nothing
+    returning badge
   `;
+  const isNew = new Set(awarded.map(({ badge }) => badge));
+  return earned
+    .filter(({ id }) => isNew.has(id))
+    .map(({ id, name, description }) => ({ id, name, description }));
 });

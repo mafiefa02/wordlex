@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./day": "./src/day.ts",
+    "./fold": "./src/fold.ts",
     "./mark": "./src/mark.ts",
     "./score": "./src/score.ts",
     "./streak": "./src/streak.ts",

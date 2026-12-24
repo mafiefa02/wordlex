@@ -28,7 +28,7 @@ export const playerFor = Effect.fn("playerFor")(function* (accountId: string) {
 
 /**
  * Moves the anonymous Games this browser holds tokens for to a Player: today's only, and only on
- * a Daily the Player has no Game on (ADR 0027). Unknown Words stay anonymous.
+ * a Daily the Player has no Game on (ADR 0027). A Game brings its Unknown Words with it.
  */
 export const claimTodaysGames = Effect.fn("claimTodaysGames")(function* (
   playerId: string,

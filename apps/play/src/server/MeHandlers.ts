@@ -6,7 +6,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 import { Api, NotSignedIn } from "#api/Api";
 import { type Account, Auth } from "#server/Auth";
-import { playerHistory } from "#server/Badges";
+import { BADGES, playerHistory } from "#server/Badges";
 import { transact } from "#server/Database";
 import { playerFor } from "#server/Players";
 
@@ -29,17 +29,10 @@ const transactSignedIn = Effect.fn("transactSignedIn")(function* <A, E, R>(
 const profile = Effect.fn("profile")(function* ({ account, playerId }: SignedIn) {
   const history = yield* playerHistory(playerId);
   const sql = yield* SqlClient.SqlClient;
-  const badges = yield* sql<{
-    id: string;
-    name: string;
-    description: string;
-    awardedAt: Date;
-    seenAt: Date | null;
-  }>`
-    select b.id, b.name, b.description, a.created_at as "awardedAt", a.seen_at as "seenAt"
-    from badge_award a join badge b on b.id = a.badge
-    where a.player_id = ${playerId}
-    order by a.created_at, b.id
+  const awards = yield* sql<{ badge: string; awardedAt: Date; seenAt: Date | null }>`
+    select badge, created_at as "awardedAt", seen_at as "seenAt" from badge_award
+    where player_id = ${playerId}
+    order by created_at, badge
   `;
   return {
     player: { id: playerId },
@@ -48,13 +41,16 @@ const profile = Effect.fn("profile")(function* ({ account, playerId }: SignedIn)
       history.filter(({ won }) => won).map(({ day }) => day),
       wordlexDay(yield* DateTime.nowAsDate),
     ),
-    badges: badges.map(({ id, name, description, awardedAt, seenAt }) => ({
-      id,
-      name,
-      description,
-      awardedAt: awardedAt.toISOString(),
-      seenAt: seenAt?.toISOString() ?? null,
-    })),
+    badges: awards.flatMap(({ badge, awardedAt, seenAt }) =>
+      // None for a Badge that has since been retired.
+      BADGES.filter(({ id }) => id === badge).map(({ id, name, description }) => ({
+        id,
+        name,
+        description,
+        awardedAt: awardedAt.toISOString(),
+        seenAt: seenAt?.toISOString() ?? null,
+      })),
+    ),
   };
 });
 
