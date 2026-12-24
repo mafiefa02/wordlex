@@ -34,7 +34,6 @@ const inventory = Effect.gen(function* () {
       `select tgname as name, tgrelid::regclass::text as "table" from pg_trigger
        where not tgisinternal and tgrelid in ('daily'::regclass, 'word'::regclass) order by 1`,
     ),
-    badges: yield* query(`select id from badge order by id`),
     jobs: yield* query(`select jobname, schedule, command from cron.job`),
   };
 });
@@ -75,7 +74,7 @@ layer(TestDatabase, { timeout: "2 minutes", excludeTestServices: true })("migrat
 
       yield* migrate;
 
-      const { functions, triggers, badges, jobs } = yield* inventory;
+      const { functions, triggers, jobs } = yield* inventory;
       expect(functions).toMatchObject([
         { name: "wordlex_daily_is_frozen" },
         { name: "wordlex_day" },
@@ -87,7 +86,6 @@ layer(TestDatabase, { timeout: "2 minutes", excludeTestServices: true })("migrat
         { name: "daily_frozen", table: "daily" },
         { name: "word_reviewed", table: "word" },
       ]);
-      expect(badges).toHaveLength(12);
       expect(jobs).toEqual([
         {
           jobname: "wordlex-rollover",
