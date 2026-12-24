@@ -3,4 +3,4 @@
  * `/privacy` promises readers a new date whenever the text changes.
  */
 export const PRIVACY_UPDATED = "2026-12-24";
-export const TERMS_UPDATED = "2026-08-28";
+export const TERMS_UPDATED = "2026-12-24";

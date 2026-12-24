@@ -45,7 +45,7 @@ asked for less motion.
 
 1. Start the development database: `docker compose up -d --wait db`.
 2. Fill in the blank variables in `apps/play/.env`. `.env.example` says how to make each one.
-3. Create the tables and load the 124,734 words:
+3. Create the tables and load the 182,505 words:
 
    ```sh
    pnpm --filter @wordlex/play db:migrate
