@@ -1,5 +1,6 @@
 import { LANGUAGES, LENGTHS, TRACKS, type Track } from "@wordlex/domain/track";
 import type { Locale } from "./copy.ts";
+import FIRST_WORDS from "./first-words.json";
 
 /**
  * Every page that opens on the game, one per thing people search for. The routes, the sitemap, the
@@ -34,6 +35,12 @@ const everyLength = (language: Track["language"]) =>
   LENGTHS.map((length) => ({ language, length }));
 const everyLanguage = (length: Track["length"]) =>
   LANGUAGES.map((language) => ({ language, length }));
+
+/** How many words the game accepts in a language, rounded down to a thousand. */
+const wordsKnown = (language: Track["language"], locale: Locale) => {
+  const count = LENGTHS.reduce((sum, length) => sum + FIRST_WORDS[language][length].accepted, 0);
+  return (Math.floor(count / 1000) * 1000).toLocaleString(locale);
+};
 
 const CHANGE_EN = {
   q: "When do the words change?",
@@ -140,8 +147,9 @@ export const GAME_PAGES: readonly GamePage[] = [
     track: { language: "id", length: 5 },
     tracks: everyLength("id"),
     about: {
-      heading: "Indonesian, one word a day",
+      heading: "A daily game in Indonesian",
       text: [
+        "WordleX is a daily word game in Indonesian, like Wordle. There are three new words every day, with 5, 6 and 7 letters. Everyone gets the same ones.",
         "Indonesian is written as it sounds, in plain Latin letters with no accents. That makes it a good language to guess in, even as a beginner.",
         "Start with A. It is in most Indonesian words, sometimes twice. NG and NY are one sound but two letters, so they take two tiles.",
       ],
@@ -150,7 +158,7 @@ export const GAME_PAGES: readonly GamePage[] = [
       CHANGE_EN,
       {
         q: "Does it accept words with prefixes and suffixes?",
-        a: "Yes, the common ones, such as MAKANAN and MENARIK.",
+        a: `Yes, the common ones, such as MAKANAN and MENARIK. The game knows over ${wordsKnown("id", "en")} Indonesian words.`,
       },
       REFUSED_EN,
     ],
@@ -168,6 +176,7 @@ export const GAME_PAGES: readonly GamePage[] = [
     about: {
       heading: "A daily game in Basa Sunda",
       text: [
+        "WordleX is a daily word game in Sundanese, like Wordle. There are three new words every day, with 5, 6 and 7 letters. Everyone gets the same ones.",
         "Sundanese is spoken by tens of millions of people, mostly in West Java, and few word games include it.",
         "Look out for EU, a vowel that Indonesian does not have, as in PEUTING, night. It takes two tiles. In 7-letter words, try the ending -NA.",
       ],
@@ -194,6 +203,7 @@ export const GAME_PAGES: readonly GamePage[] = [
     about: {
       heading: "A daily game in Basa Jawa",
       text: [
+        "WordleX is a daily word game in Javanese, like Wordle. There are three new words every day, with 5, 6 and 7 letters. Everyone gets the same ones.",
         "Javanese has more speakers than any other language of Indonesia’s regions, and few word games include it. Here it is written in Latin letters, not in Aksara Jawa.",
         "DH and TH are one sound but two letters, so they take two tiles. In longer words, try NG- at the start, as in many verbs.",
       ],
@@ -218,8 +228,9 @@ export const GAME_PAGES: readonly GamePage[] = [
     track: { language: "af", length: 5 },
     tracks: everyLength("af"),
     about: {
-      heading: "Afrikaans, one word a day",
+      heading: "A daily game in Afrikaans",
       text: [
+        "WordleX is a daily word game in Afrikaans, like Wordle. There are three new words every day, with 5, 6 and 7 letters. Everyone gets the same ones.",
         "Start with E. It is in most Afrikaans words, and double vowels such as EE, OO and AA are common, so do not rule out a letter twice.",
         "Type without accents: SÊ is SE. In 6-letter words, try GE- at the start.",
       ],
@@ -244,9 +255,10 @@ export const GAME_PAGES: readonly GamePage[] = [
     track: { language: "id", length: 5 },
     tracks: everyLength("id"),
     about: {
-      heading: "Satu kata setiap hari",
+      heading: "Game harian bahasa Indonesia",
       text: [
-        "WordleX adalah game tebak kata harian seperti Wordle, tetapi dalam bahasa Indonesia. Semua orang menebak kata yang sama pada hari yang sama, jadi hasilnya bisa dibandingkan dengan teman.",
+        "WordleX adalah game tebak kata harian dalam bahasa Indonesia, mirip Wordle. Setiap hari ada tiga kata baru: 5 huruf, 6 huruf, dan 7 huruf. Semua orang menebak kata yang sama, jadi hasilnya bisa dibandingkan dengan teman.",
+        "Kamu juga bisa main dalam bahasa Sunda dan bahasa Jawa, masing-masing dengan tiga kata baru setiap hari.",
         "Mulai dengan huruf A, karena sebagian besar kata punya huruf itu. NG dan NY dihitung dua huruf, jadi masing-masing memakai dua kotak.",
       ],
     },
@@ -257,8 +269,12 @@ export const GAME_PAGES: readonly GamePage[] = [
         a: `Semua bahasa dan panjang kata, masing-masing sekali sehari. Totalnya ${TRACKS.length} kata.`,
       },
       {
+        q: "Apa bedanya dengan Wordle?",
+        a: "Cara mainnya sama. Wordle memakai kata bahasa Inggris 5 huruf. WordleX juga punya kata 6 dan 7 huruf, dalam bahasa Indonesia, Sunda, Jawa, Inggris, dan Afrikaans.",
+      },
+      {
         q: "Apa kata berimbuhan diterima?",
-        a: "Ya, yang umum diterima, misalnya MAKANAN dan MENARIK.",
+        a: `Ya, yang umum diterima, misalnya MAKANAN dan MENARIK. Game ini mengenal lebih dari ${wordsKnown("id", "id")} kata bahasa Indonesia.`,
       },
       REFUSED_ID,
     ],
@@ -276,7 +292,7 @@ export const GAME_PAGES: readonly GamePage[] = [
     about: {
       heading: "Game harian dalam basa Sunda",
       text: [
-        "Game tebak kata berbahasa Sunda masih jarang. Di WordleX, ada tiga kata Sunda baru setiap hari.",
+        "WordleX adalah game tebak kata harian dalam bahasa Sunda, mirip Wordle. Setiap hari ada tiga kata baru: 5 huruf, 6 huruf, dan 7 huruf. Semua orang menebak kata yang sama.",
         "Perhatikan EU, seperti pada PEUTING. Bunyinya satu, tetapi memakai dua kotak. Untuk kata 7 huruf, coba akhiran -NA.",
       ],
     },
@@ -302,7 +318,7 @@ export const GAME_PAGES: readonly GamePage[] = [
     about: {
       heading: "Game harian dalam basa Jawa",
       text: [
-        "Game tebak kata berbahasa Jawa masih jarang. Di WordleX, ada tiga kata Jawa baru setiap hari, ditulis dengan huruf Latin.",
+        "WordleX adalah game tebak kata harian dalam bahasa Jawa, mirip Wordle, ditulis dengan huruf Latin. Setiap hari ada tiga kata baru: 5 huruf, 6 huruf, dan 7 huruf. Semua orang menebak kata yang sama.",
         "DH dan TH masing-masing memakai dua kotak. Untuk kata yang panjang, coba NG- di awal, seperti pada banyak kata kerja.",
       ],
     },
@@ -328,7 +344,7 @@ export const GAME_PAGES: readonly GamePage[] = [
     about: {
       heading: "Elke dag ’n nuwe woord",
       text: [
-        "WordleX is ’n daaglikse woordspeletjie soos Wordle, maar in Afrikaans. Almal raai dieselfde woord op dieselfde dag.",
+        "WordleX is ’n daaglikse woordspeletjie in Afrikaans, soos Wordle. Elke dag is daar drie nuwe woorde: met 5, 6 en 7 letters. Almal raai dieselfde woorde.",
         "Begin met E, want dit is in die meeste woorde. Dubbele klinkers soos EE, OO en AA kom baie voor. Vir woorde met 6 letters, probeer GE- aan die begin.",
       ],
     },
