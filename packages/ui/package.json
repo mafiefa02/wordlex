@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./globals.css": "./src/styles/globals.css",
+    "./marks.css": "./src/styles/marks.css",
     "./theme": "./src/theme.ts",
     "./assets/*": "./assets/*"
   },

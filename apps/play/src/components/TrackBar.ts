@@ -1,14 +1,6 @@
-import { LANGUAGES, LENGTHS, type Language, type Track } from "@wordlex/domain/track";
+import { LANGUAGES, LENGTHS, SHORT_NAMES, type Language, type Track } from "@wordlex/domain/track";
 import type { Html } from "effect/ui/html";
 import { AppRoute } from "#routes";
-
-/** Short names, because this is a bar. `LANGUAGE_NAMES` has the full ones. */
-const SHORT: Record<Language, string> = {
-  en: "English",
-  id: "Indonesia",
-  su: "Sunda",
-  jv: "Jawa",
-};
 
 /** One class per language, so a pill differs from its neighbours by one token. */
 export const HUE: Record<Language, string> = {
@@ -45,7 +37,7 @@ export const TrackBar = <M>(h: Html.H<M>, { language, length }: Track) => {
       LANGUAGES.map((code) =>
         pill({ language: code, length }, code === language)
           .class(HUE[code])
-          .children(SHORT[code]),
+          .children(SHORT_NAMES[code]),
       ),
       h.span.attr("aria-hidden", "true").class("mx-1.5 h-4 w-px bg-border"),
       LENGTHS.map((tiles) =>
