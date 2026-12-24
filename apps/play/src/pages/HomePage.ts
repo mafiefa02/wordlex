@@ -5,6 +5,7 @@ import { Command, Component, Head, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { AccountControl } from "#account/AccountControl";
 import { Track } from "#api/Api";
+import { SIDEBAR_QUERY } from "#breakpoints";
 import { Logo } from "#components/Logo";
 import { Game } from "#game/Game";
 import { untilEndOf } from "#rollover";
@@ -78,7 +79,7 @@ export const HomePage = Html.component({
     Subscription.make("EndOfDay", model.day, (day) =>
       Stream.fromEffect(Effect.as(untilEndOf(day), HomePageMessage.EndedDay())),
     ),
-    HtmlSubscription.onMediaQuery("(min-width: 56.25rem)", (matches) =>
+    HtmlSubscription.onMediaQuery(SIDEBAR_QUERY, (matches) =>
       matches ? HomePageMessage.ShowedSidebar() : undefined,
     ),
   ],

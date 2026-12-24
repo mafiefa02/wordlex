@@ -5,6 +5,7 @@ import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import type { Board } from "#api/Api";
+import { SIDEBAR_QUERY } from "#breakpoints";
 import {
   Game,
   GameEvents,
@@ -12,6 +13,7 @@ import {
   KeepBoard,
   ReadBoardAgain,
   SendGuess,
+  WaitBeforeSheet,
   WaitForReveal,
   WaitForShake,
   WaitWithNote,
@@ -211,6 +213,33 @@ describe("Game", () => {
         .toBeAbsent()
         .click(button("See result"));
       press(scene, "Escape").expect(button("See result")).toExist();
+    }),
+  );
+
+  it.effect("puts the result where the keyboard was on a wide page, once the row has turned", () =>
+    Effect.gen(function* () {
+      const game: Board = { ...empty, status: "lost", guesses: [creak] };
+      const scene = press((yield* open(empty)).mediaQuery(SIDEBAR_QUERY, true), ..."creak", "Enter")
+        .resolve(SendGuess, GameMessage.ScoredGuess({ game }))
+        .emitted(GameEvents.ToggledTurning({ turning: true }))
+        .resolve(KeepBoard, null)
+        .loaded("board", game);
+      scene
+        .expect(button("Q"))
+        .toExist()
+        .resolve(WaitForReveal, GameMessage.CompletedReveal())
+        .emitted(GameEvents.ToggledTurning({ turning: false }))
+        .resolve(WaitBeforeSheet, GameMessage.CompletedWaitBeforeSheet())
+        .expect(button("Q"))
+        .toBeAbsent()
+        // The board stays in full view, and there is no sheet to open.
+        .expect(Locator.attr("inert"))
+        .toBeAbsent()
+        .expect(button("See result"))
+        .toBeAbsent()
+        .mediaQuery(SIDEBAR_QUERY, false)
+        .expect(button("See result"))
+        .toExist();
     }),
   );
 });

@@ -33,7 +33,7 @@ const card = new File(["png"], "wordlex-su-5-2026-12-04.png", { type: "image/png
 const button = (name: string) => HtmlLocator.role("button", { name });
 
 const open = Effect.fnUntraced(function* (board: Board, next: Track | null = null) {
-  const scene = yield* HtmlScene.make(ResultSheetNoDeps, { board, track, next });
+  const scene = yield* HtmlScene.make(ResultSheetNoDeps, { board, track, next, look: "sheet" });
   return scene.expectMount(WatchOutsidePress());
 });
 
@@ -110,6 +110,27 @@ describe("ResultSheet", () => {
         .resolve(WaitWithCopyLabel, ResultSheetMessage.CompletedWaitWithCopyLabel())
         .expect(button("Copy result"))
         .toExist();
+    }),
+  );
+
+  it.effect("in place of the keyboard, has no copy of the board and nothing to close", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ResultSheetNoDeps, {
+        board: won,
+        track,
+        next: null,
+        look: "inPlace",
+      });
+      scene
+        .loaded("card", card)
+        .expect(HtmlLocator.role("heading"))
+        .toHaveText("Solved in 1")
+        .expect(button("Save image"))
+        .toExist()
+        .expect(Locator.attr("data-mark"))
+        .toHaveCount(0)
+        .expect(button("Close"))
+        .toBeAbsent();
     }),
   );
 
