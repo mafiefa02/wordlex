@@ -1,7 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { migrate, plan } from "#server/Migrations";
+import { execute, migrate, plan } from "#server/Migrations";
 import { emptyDatabase, TestDatabase } from "#server/testing/TestServer";
 
 /**
@@ -42,12 +42,14 @@ const inventory = Effect.gen(function* () {
 const recorded = query("select migration_id as id, name from effect_sql_migrations order by 1");
 const drizzleRows = query("select * from drizzle.__drizzle_migrations order by id");
 
-/** The database as the old API left it: every migration run, and Drizzle's record of them. */
+/** The database as the old API left it: its migrations run, and Drizzle's record of them. */
 const migratedByDrizzle = Effect.fnUntraced(function* (hashes: ReadonlyArray<string>) {
   const sql = yield* SqlClient.SqlClient;
   yield* emptyDatabase;
-  yield* migrate;
-  yield* sql`drop table effect_sql_migrations`;
+  const { migrations } = yield* plan;
+  yield* sql.withTransaction(
+    Effect.forEach(migrations.slice(0, hashes.length), ({ sql: text }) => execute(text)),
+  );
   yield* sql`create schema drizzle`;
   yield* sql`
     create table drizzle.__drizzle_migrations (
@@ -67,7 +69,7 @@ layer(TestDatabase, { timeout: "2 minutes", excludeTestServices: true })("migrat
       yield* emptyDatabase;
       const before = yield* plan;
       expect(before.adopt).toEqual([]);
-      expect(before.apply).toHaveLength(8);
+      expect(before.apply).toEqual(before.migrations);
       // Planning only reads. It does not even create the migrator's table.
       expect(yield* query("select 1 from pg_tables where schemaname = 'public'")).toEqual([]);
 
@@ -93,7 +95,7 @@ layer(TestDatabase, { timeout: "2 minutes", excludeTestServices: true })("migrat
           command: "SELECT wordlex_rollover()",
         },
       ]);
-      expect(yield* recorded).toHaveLength(8);
+      expect(yield* recorded).toEqual(before.migrations.map(({ id, name }) => ({ id, name })));
     }),
   );
 
@@ -115,29 +117,30 @@ layer(TestDatabase, { timeout: "2 minutes", excludeTestServices: true })("migrat
   it.effect("adopts what Drizzle ran in production, and runs none of it again", () =>
     Effect.gen(function* () {
       yield* migratedByDrizzle(RECORDED);
-      const before = [yield* inventory, yield* drizzleRows];
+      const before = yield* drizzleRows;
 
-      const { adopt, apply } = yield* plan;
-      expect(adopt).toHaveLength(8);
-      expect(apply).toEqual([]);
+      const { adopt, apply, migrations } = yield* plan;
+      expect(files(adopt)).toEqual(files(migrations.slice(0, RECORDED.length)));
+      expect(files(apply)).toEqual(files(migrations.slice(RECORDED.length)));
 
       // Run by hand twice at once, as if two people did it.
       yield* Effect.all([migrate, migrate], { concurrency: "unbounded" });
 
-      expect(yield* recorded).toEqual(adopt.map(({ id, name }) => ({ id, name })));
-      expect([yield* inventory, yield* drizzleRows]).toEqual(before);
+      // Running an adopted file again would have failed: its tables exist.
+      expect(yield* recorded).toEqual(migrations.map(({ id, name }) => ({ id, name })));
+      expect(yield* drizzleRows).toEqual(before);
     }),
   );
 
   it.effect("runs only what Drizzle had not reached yet", () =>
     Effect.gen(function* () {
       yield* migratedByDrizzle(RECORDED.slice(0, 7));
-      const { adopt, apply } = yield* plan;
+      const { adopt, apply, migrations } = yield* plan;
       expect(adopt).toHaveLength(7);
-      expect(files(apply)).toEqual(["0007_badge_definitions.sql"]);
+      expect(files(apply)[0]).toBe("0007_badge_definitions.sql");
 
       yield* migrate;
-      expect(yield* recorded).toHaveLength(8);
+      expect(yield* recorded).toHaveLength(migrations.length);
     }),
   );
 

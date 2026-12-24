@@ -62,19 +62,17 @@ const seed = Effect.gen(function* () {
         { discard: true },
       );
       return {
-        // The trigger already keeps a rejected word out of here. `status` is checked as well,
-        // because one such row would break a CHECK and take the whole seed down with it.
         written: yield* sql`
           insert into word (language, length, word, display, in_answer_pool)
           select language, length, word, display, in_answer_pool from word_seed
           on conflict (language, length, word) do update
             set display = excluded.display, in_answer_pool = excluded.in_answer_pool
-            where word.source = 'derived' and word.reviewed_at is null and word.status = 'active'
+            where word.reviewed_at is null
           returning 1
         `,
         retired: yield* sql`
           update word set in_answer_pool = false
-          where source = 'derived' and reviewed_at is null and in_answer_pool
+          where reviewed_at is null and in_answer_pool
             and not exists (
               select 1 from word_seed s
               where s.language = word.language and s.length = word.length and s.word = word.word

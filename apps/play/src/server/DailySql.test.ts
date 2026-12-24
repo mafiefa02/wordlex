@@ -64,24 +64,25 @@ describeApi("the freeze trigger", (test) => {
     }));
 });
 
-describeApi("the review trigger", (test) => {
-  const reviewed = (word: string) =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const [row] = yield* sql<{ reviewed: boolean }>`
-        select reviewed_at is not null as reviewed from word where word = ${word}
-      `;
-      return row?.reviewed;
-    });
-  /** What `scripts/seed-words.ts` does before it writes. */
-  const asSeed = <A, E, R>(write: Effect.Effect<A, E, R>) =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql.withTransaction(
-        Effect.andThen(sql`set local wordlex.seeding = 'on'`, Effect.orDie(write)),
-      );
-    });
+const reviewed = (word: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{ reviewed: boolean }>`
+      select reviewed_at is not null as reviewed from word where word = ${word}
+    `;
+    return row?.reviewed;
+  });
 
+/** What `scripts/seed-words.ts` does before it writes. */
+const asSeed = <A, E, R>(write: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql.withTransaction(
+      Effect.andThen(sql`set local wordlex.seeding = 'on'`, Effect.orDie(write)),
+    );
+  });
+
+describeApi("the review trigger", (test) => {
   test("marks a word that a person added, so that the seed leaves it alone", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -92,7 +93,7 @@ describeApi("the review trigger", (test) => {
       expect([yield* reviewed("added"), yield* reviewed("seeds")]).toEqual([true, false]);
     }));
 
-  test("marks a word whose spelling a person corrected", () =>
+  test("marks a word that a person changed or wrote a note on", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* asSeed(sql`update word set reviewed_at = null`);
@@ -100,5 +101,9 @@ describeApi("the review trigger", (test) => {
       expect(yield* reviewed("creak")).toBe(false);
       yield* sql`update word set display = 'créak' where word = 'creak'`;
       expect(yield* reviewed("creak")).toBe(true);
+      yield* sql`update word set word = 'humib' where word = 'humid'`;
+      expect(yield* reviewed("humib")).toBe(true);
+      yield* sql`update word set review_note = 'a real word' where word = 'sells'`;
+      expect(yield* reviewed("sells")).toBe(true);
     }));
 });

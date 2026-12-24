@@ -3,6 +3,7 @@ import { Config, Context, Effect, Exit, Layer, Option, Redacted, Schema, Scope }
 import { Cookies, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CamelCasePlugin, Kysely, PostgresDialect, type PostgresPoolClient } from "kysely";
+import { awardBadges } from "#server/Badges";
 import { GameTokens } from "#server/GameTokens";
 import { claimTodaysGames, playerFor } from "#server/Players";
 import { AppUrl, secret } from "#server/Settings";
@@ -31,9 +32,9 @@ const makeKysely = Effect.gen(function* () {
 });
 
 /**
- * What happens the moment a session is created: the Account gets its Player, and today's
- * anonymous Games in this browser move to that Player (ADR 0027). Each step logs its own failure,
- * because neither may stop someone from signing in.
+ * What happens the moment a session is created: the Account gets its Player, today's anonymous
+ * Games in this browser move to that Player (ADR 0027), and those Games earn their Badges. A
+ * failure is logged, because none of this may stop someone from signing in.
  */
 const onSignIn = Effect.fn("onSignIn")(
   function* (accountId: string, cookieHeader: string) {
@@ -41,6 +42,9 @@ const onSignIn = Effect.fn("onSignIn")(
     const playerId = yield* playerFor(accountId);
     yield* tokens.allHeld(Cookies.parseHeader(cookieHeader)).pipe(
       Effect.flatMap((gameIds) => claimTodaysGames(playerId, gameIds)),
+      Effect.flatMap((claimed) =>
+        claimed.length > 0 ? Effect.asVoid(awardBadges(playerId)) : Effect.void,
+      ),
       Effect.catchCause((cause) =>
         Effect.logError("could not carry today's Games over on sign-in", cause),
       ),
