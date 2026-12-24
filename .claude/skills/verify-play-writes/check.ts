@@ -146,7 +146,9 @@ const runTlc = async (jar: string, run: Run) => {
   try {
     writeFileSync(join(scratch, "Play.tla"), readFileSync(join(here, "Play.tla")));
     writeFileSync(join(scratch, "Play.cfg"), configOf(run));
-    const java = ["-XX:+UseParallelGC", "-Xmx1g", "-cp", jar, "tlc2.TLC"];
+    // TLC unpacks its own modules into the temporary folder, and two runs would share one.
+    const tmp = `-Djava.io.tmpdir=${scratch}`;
+    const java = ["-XX:+UseParallelGC", "-Xmx1g", tmp, "-cp", jar, "tlc2.TLC"];
     const output = await new Promise<string>((resolve) => {
       execFile(
         "java",
