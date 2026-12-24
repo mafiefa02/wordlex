@@ -9,6 +9,7 @@ import {
   GameMessage,
   KeepBoard,
   ReadBoardAgain,
+  Row,
   SendGuess,
   WaitBeforeSheet,
   WaitForHop,
@@ -97,15 +98,15 @@ describe("Game", () => {
         .send(enter)
         .expectExact(sentGuess)
         .resolve(SendGuess, GameMessage.LostGuess());
-      expect(story.model).toMatchObject({ typed: "CREAK", lost: true, pending: false });
+      expect(story.model).toMatchObject({ typed: "CREAK", row: Row.Unanswered() });
 
       // A letter changes nothing in a full row, so the message has to stay.
       story.send(GameMessage.PressedLetter({ letter: "S" }));
-      assert.isTrue(story.model.lost);
+      expect(story.model.row).toEqual(Row.Unanswered());
 
       story.send(enter).expectExact(sentGuess).resolve(SendGuess, GameMessage.LostGuess());
       story.send(GameMessage.PressedDelete());
-      assert.isFalse(story.model.lost);
+      expect(story.model.row).toEqual(Row.Typing());
     }),
   );
 
@@ -118,12 +119,16 @@ describe("Game", () => {
         .expectExact(KeepBoard.make({ track, game }), WaitForReveal.make({ millis: 720 }))
         .resolve(KeepBoard, Component.noop)
         .loaded("board", game);
-      expect(story.model).toMatchObject({ typed: "", revealing: 0, sheet: false });
+      expect(story.model).toMatchObject({
+        typed: "",
+        row: Row.Turning({ index: 0 }),
+        sheet: false,
+      });
 
       story
         .resolve(WaitForReveal, GameMessage.CompletedReveal())
         .expectExact(WaitBeforeSheet.make({ millis: 380 }), WaitForHop.make({ millis: 780 }));
-      expect(story.model).toMatchObject({ revealing: null, hopping: true });
+      expect(story.model).toMatchObject({ row: Row.Typing(), hopping: true });
 
       story
         .resolve(WaitBeforeSheet, GameMessage.CompletedWaitBeforeSheet())
@@ -142,7 +147,7 @@ describe("Game", () => {
         .expectExact(KeepBoard, WaitBeforeSheet.make({ millis: 0 }))
         .resolve(KeepBoard, Component.noop)
         .resolve(WaitBeforeSheet, GameMessage.CompletedWaitBeforeSheet());
-      expect(story.model).toMatchObject({ revealing: null, hopping: false, sheet: true });
+      expect(story.model).toMatchObject({ row: Row.Typing(), hopping: false, sheet: true });
     }),
   );
 
@@ -154,7 +159,7 @@ describe("Game", () => {
         .resolve(KeepBoard, Component.noop)
         .resolve(WaitForShake, GameMessage.CompletedShake())
         .resolve(WaitWithNote, GameMessage.CompletedWaitWithNote());
-      expect(story.model).toMatchObject({ typed: "CREAK", pending: false, revealing: null });
+      expect(story.model).toMatchObject({ typed: "CREAK", row: Row.Typing() });
     }),
   );
 

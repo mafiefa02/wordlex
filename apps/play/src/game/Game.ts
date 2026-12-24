@@ -124,6 +124,17 @@ export const WaitWithNote = Command.make("play/WaitWithNote", { mode: "switch" }
   Effect.as(Effect.sleep(NOTE), GameMessage.CompletedWaitWithNote()),
 );
 
+/** What the row that takes the next Guess is doing. */
+export const Row = UiSchema.TaggedEnum({
+  Typing: {},
+  /** The Guess is with the server. */
+  Sent: {},
+  /** The Guess went out and no answer came back, so Enter sends the same one again. */
+  Unanswered: {},
+  /** The Guess at `index` is turning. The keyboard has not seen it yet. */
+  Turning: { index: Schema.Int },
+});
+
 const GameDef = Html.component({
   name: "Game",
   props: Schema.Struct({
@@ -133,12 +144,7 @@ const GameDef = Html.component({
   }),
   model: Schema.Struct({
     typed: Schema.String,
-    /** The Guess is with the server. */
-    pending: Schema.Boolean,
-    /** The last Guess went out and no answer came back. */
-    lost: Schema.Boolean,
-    /** The row in the middle of its turn. The keyboard has not seen it yet. */
-    revealing: Schema.NullOr(Schema.Int),
+    row: Row,
     hopping: Schema.Boolean,
     shaking: Schema.Boolean,
     sheet: Schema.Boolean,
@@ -196,11 +202,11 @@ const finish = ({ status }: BoardSchema) =>
 
 /** The board, when it takes a key right now. */
 const openBoard = ($: {
-  readonly model: { readonly pending: boolean; readonly revealing: number | null };
+  readonly model: { readonly row: typeof Row.Type };
   readonly queries: { readonly board: AsyncResult.AsyncResult<BoardSchema, unknown> };
 }) => {
   const board = boardIn($.queries.board);
-  return board?.status === "playing" && !$.model.pending && $.model.revealing === null
+  return board?.status === "playing" && Row.isAnyOf(["Typing", "Unanswered"])($.model.row)
     ? board
     : undefined;
 };
@@ -212,22 +218,20 @@ const pressedEnter = GameDef.update("PressedEnter", ($, { day }) => {
   if (board === undefined) return $.model;
   if (board.day !== day) return $.combine(refuse(TROUBLE.BoardExpired));
   if (typed.length < track.length) return $.combine(refuse("Not enough Tiles."));
-  return $.evolve({ pending: true, lost: false }).run(
-    SendGuess.make({ track, word: typed, day: board.day }),
-  );
+  return $.evolve({ row: Row.Sent() }).run(SendGuess.make({ track, word: typed, day: board.day }));
 });
 
-const emptyRow = GameDef.update(($) => $.evolve({ pending: false, typed: "" }));
+const emptyRow = GameDef.update(($) => $.evolve({ row: Row.Typing(), typed: "" }));
 
 const scoredGuess = GameDef.update("ScoredGuess", ($, { game }) => {
   return $.model.reducedMotion
     ? $.combine(keep(game), emptyRow, finish(game))
     : $.combine(keep(game), emptyRow)
-        .evolve({ revealing: game.guesses.length - 1 })
+        .evolve({ row: Row.Turning({ index: game.guesses.length - 1 }) })
         .run(WaitForReveal.make({ millis: ($.props.track.length - 1) * STAGGER + TURN }));
 });
 
-const showRow = GameDef.update(($) => $.evolve({ revealing: null }));
+const showRow = GameDef.update(($) => $.evolve({ row: Row.Typing() }));
 
 const completedReveal = GameDef.update("CompletedReveal", ($) => {
   const board = boardIn($.queries.board);
@@ -250,6 +254,7 @@ const view = GameDef.view((h, model) => {
   const ready = board !== undefined;
   const guesses = board?.guesses ?? [];
   const over = ready && board.status !== "playing";
+  const turning = Row.is("Turning")(model.row) ? model.row.index : null;
 
   const problem =
     trouble &&
@@ -282,7 +287,7 @@ const view = GameDef.view((h, model) => {
   const strip = h.p
     .class("grid min-h-11 place-items-center gap-0.5 text-center text-sm text-muted-foreground")
     .children(
-      model.lost
+      Row.is("Unanswered")(model.row)
         ? h.span
             .attr("role", "alert")
             .class("grid justify-items-center gap-0.5")
@@ -316,10 +321,10 @@ const view = GameDef.view((h, model) => {
                 length: track.length,
                 guesses,
                 typed: model.typed,
-                revealing: model.revealing,
+                revealing: turning,
                 hopping: model.hopping,
                 shaking: model.shaking,
-                pending: model.pending,
+                pending: Row.is("Sent")(model.row),
                 over,
                 ready,
                 interrupted: trouble !== undefined,
@@ -327,7 +332,7 @@ const view = GameDef.view((h, model) => {
               strip,
             ),
           Keyboard(h, {
-            guesses: model.revealing === null ? guesses : guesses.slice(0, model.revealing),
+            guesses: turning === null ? guesses : guesses.slice(0, turning),
             ready,
             onPress: (key) =>
               key === "ENTER"
@@ -371,9 +376,7 @@ const view = GameDef.view((h, model) => {
 export const Game = GameDef.make({
   init: () => ({
     typed: "",
-    pending: false,
-    lost: false,
-    revealing: null,
+    row: Row.Typing(),
     hopping: false,
     shaking: false,
     sheet: false,
@@ -384,12 +387,12 @@ export const Game = GameDef.make({
   update: {
     PressedLetter: ($, { letter }) =>
       openBoard($) !== undefined && $.model.typed.length < $.props.track.length
-        ? $.evolve({ typed: (typed) => typed + letter, lost: false })
+        ? $.evolve({ typed: (typed) => typed + letter, row: Row.Typing() })
         : $.model,
     PressedDelete: ($) =>
       openBoard($) === undefined
         ? $.model
-        : $.evolve({ typed: (typed) => typed.slice(0, -1), lost: false }),
+        : $.evolve({ typed: (typed) => typed.slice(0, -1), row: Row.Typing() }),
     PressedEnter: pressedEnter,
     PressedEscape: ($) => $.evolve({ sheet: false }),
     // The button stays enabled while it reads: a disabled one would lose focus in mid-press.
@@ -402,10 +405,12 @@ export const Game = GameDef.make({
     ScoredGuess: scoredGuess,
     // Our Dictionary is missing a word, and the API has written it down (ADR 0009).
     RefusedUnknownWord: ($, { game }) =>
-      $.combine(keep(game), refuse("Not in our Dictionary yet. Noted.")).evolve({ pending: false }),
+      $.combine(keep(game), refuse("Not in our Dictionary yet. Noted.")).evolve({
+        row: Row.Typing(),
+      }),
     FoundGameOver: ($, { game }) => $.combine(keep(game), emptyRow).evolve({ sheet: true }),
-    LostGuess: ($) => $.evolve({ pending: false, lost: true }),
-    FailedGuess: ($, { reason }) => $.combine(say(TROUBLE[reason])).evolve({ pending: false }),
+    LostGuess: ($) => $.evolve({ row: Row.Unanswered() }),
+    FailedGuess: ($, { reason }) => $.combine(say(TROUBLE[reason])).evolve({ row: Row.Typing() }),
     CompletedReveal: completedReveal,
     CompletedHop: ($) => $.evolve({ hopping: false }),
     CompletedShake: ($) => $.evolve({ shaking: false }),
