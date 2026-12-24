@@ -70,7 +70,7 @@ decide, because a squash merge drops the commit.
 | `GameTokens.ts` `give` | `Receive` |
 | `Players.ts` `claimTodaysGames` | `SignIn` |
 | `Database.ts` `transact` | `Abort`, and that nothing is visible before a commit |
-| Unique constraints in `migrations/0000` and `0005` | `Collide`, `SameRow` |
+| Unique constraints in `migrations/0000` and `0005`, on the `uuid` keys of `0009` | `Collide`, `SameRow` |
 
 ## What it covers
 

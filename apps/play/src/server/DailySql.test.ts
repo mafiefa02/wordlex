@@ -1,4 +1,5 @@
 import { expect } from "@effect/vitest";
+import { TRACKS } from "@wordlex/domain/track";
 import { Effect } from "effect";
 import { SqlClient, type SqlError } from "effect/sql";
 import { describeApi } from "#server/testing/TestServer";
@@ -33,6 +34,40 @@ describeApi("wordlex_issue_daily", (test) => {
         { rotation: 1 },
         { rotation: 2 },
       ]);
+    }));
+
+  // Two issuers cannot see each other's word until they commit, so only the unique constraint can
+  // stop the second one from picking it too.
+  test("never gives two days of a Rotation one word, even when issued at once", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const slowly = sql.withTransaction(Effect.andThen(issue(0), sql`select pg_sleep(0.3)`));
+      yield* Effect.all([slowly, Effect.delay(issue(1), "100 millis")], {
+        concurrency: "unbounded",
+      });
+      expect(yield* sql`select word, rotation from daily order by day`).toEqual([
+        { word: "steal", rotation: 1 },
+        { word: "steal", rotation: 2 },
+      ]);
+    }));
+
+  test("ends when the last word leaves the Answer Pool while it waits for it", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const takeAndRetire = Effect.gen(function* () {
+        yield* issue(0);
+        yield* sql`select pg_sleep(0.3)`;
+        yield* sql`update word set in_answer_pool = false where language = 'en'`;
+      });
+      const waiting = Effect.andThen(sql`set local statement_timeout = '2s'`, issue(1));
+      yield* Effect.all(
+        [
+          sql.withTransaction(takeAndRetire),
+          Effect.delay(sql.withTransaction(waiting), "100 millis"),
+        ],
+        { concurrency: "unbounded" },
+      );
+      expect(yield* sql`select 1 from daily where language = 'en'`).toHaveLength(1);
     }));
 
   test("gives no Daily to a Track with no Answer Pool", () =>
@@ -105,5 +140,28 @@ describeApi("the review trigger", (test) => {
       expect(yield* reviewed("humib")).toBe(true);
       yield* sql`update word set review_note = 'a real word' where word = 'sells'`;
       expect(yield* reviewed("sells")).toBe(true);
+    }));
+});
+
+const addTo = (table: "word" | "daily", track: { language: string; length: number }) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const word = "z".repeat(track.length);
+    const rest = table === "word" ? { display: word } : { day: "2999-01-01" };
+    yield* sql`insert into ${sql(table)} ${sql.insert({ ...track, word, ...rest })}`;
+  });
+
+describeApi("the Track rule", (test) => {
+  test("takes the twelve Tracks of the domain, and no others", () =>
+    Effect.gen(function* () {
+      for (const table of ["word", "daily"] as const) {
+        yield* Effect.forEach(TRACKS, (track) => addTo(table, track));
+        expect(yield* refused(addTo(table, { language: "sn", length: 5 }))).toMatch(
+          /_track_exists/,
+        );
+        expect(yield* refused(addTo(table, { language: "en", length: 9 }))).toMatch(
+          /_track_exists/,
+        );
+      }
     }));
 });
