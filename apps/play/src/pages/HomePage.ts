@@ -1,5 +1,4 @@
 import { nextDay, wordlexDay } from "@wordlex/domain/day";
-import { LENGTHS } from "@wordlex/domain/track";
 import { Effect, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Subscription, UiSchema } from "effect/ui";
@@ -127,14 +126,6 @@ export const HomePage = Html.component({
                 "min-h-0 overflow-y-auto overscroll-contain px-2 pb-2 [--cell:28px] pointer-coarse:[--cell:38px]",
               )
               .children(
-                h.div
-                  .attr("aria-hidden", "true")
-                  .class("flex justify-end gap-1 text-2xs text-muted-foreground")
-                  .children(
-                    LENGTHS.map((length) =>
-                      h.span.class("w-(--cell) text-center").children(String(length)),
-                    ),
-                  ),
                 TrackList(h, {
                   size: "sidebar",
                   track,
