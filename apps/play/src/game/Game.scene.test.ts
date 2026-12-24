@@ -7,6 +7,7 @@ import { Locator } from "effect/ui/testing";
 import type { Board } from "#api/Api";
 import {
   Game,
+  GameEvents,
   GameMessage,
   KeepBoard,
   ReadBoardAgain,
@@ -30,7 +31,7 @@ const alert = HtmlLocator.role("alert");
 const button = (name: string) => HtmlLocator.role("button", { name });
 
 const open = Effect.fnUntraced(function* (board: Board, popupOpen = false) {
-  const scene = yield* HtmlScene.make(Game, { track, popupOpen });
+  const scene = yield* HtmlScene.make(Game, { track, next: null, popupOpen });
   return scene.loaded("board", board);
 });
 type OpenGame = Effect.Success<ReturnType<typeof open>>;
@@ -46,7 +47,7 @@ const typed = (scene: OpenGame) =>
 describe("Game", () => {
   it.effect("holds the keyboard back until there is a board", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Game, { track, popupOpen: false });
+      const scene = yield* HtmlScene.make(Game, { track, next: null, popupOpen: false });
       scene
         .expect(Locator.attr("data-blank"))
         .toHaveCount(30)
@@ -69,11 +70,11 @@ describe("Game", () => {
       scene.click(button("Delete")).click(button("K"));
       assert.strictEqual(typed(scene), "CREAK");
       scene
-        .click(button("ENTER"))
+        .click(button("Enter"))
         .expectExact(SendGuess.make({ track, word: "CREAK", day }))
         .resolve(SendGuess, GameMessage.LostGuess())
         .expect(alert)
-        .toHaveText(/Could not send that Guess\..*Press Enter to try again\./);
+        .toHaveText("Could not send that guess. Press Enter to try again.");
     }),
   );
 
@@ -120,7 +121,8 @@ describe("Game", () => {
       const game: Board = { ...empty, guesses: [creak] };
       const scene = press(yield* open(empty), ..."creak", "Enter")
         .resolve(SendGuess, GameMessage.ScoredGuess({ game }))
-        .resolve(KeepBoard, Component.noop)
+        .emitted(GameEvents.ToggledTurning({ turning: true }))
+        .resolve(KeepBoard, null)
         .loaded("board", game);
       scene
         .expect(HtmlLocator.label("E, present"))
@@ -128,6 +130,7 @@ describe("Game", () => {
         .expect(button("E"))
         .toHaveAttribute("data-mark", false)
         .resolve(WaitForReveal, GameMessage.CompletedReveal())
+        .emitted(GameEvents.ToggledTurning({ turning: false }))
         .expect(button("E"))
         .toHaveAttribute("data-mark", "present")
         .expect(button("A"))
@@ -139,21 +142,21 @@ describe("Game", () => {
     Effect.gen(function* () {
       const scene = press(yield* open(empty), ..."zzzzz", "Enter")
         .resolve(SendGuess, GameMessage.RefusedUnknownWord({ game: empty }))
-        .resolve(KeepBoard, Component.noop)
+        .resolve(KeepBoard, null)
         .expect(HtmlLocator.role("status"))
-        .toHaveText("Not in our Dictionary yet. Noted.");
+        .toHaveText("Not in our dictionary yet. We noted it.");
       assert.strictEqual(typed(scene), "ZZZZZ");
       scene
         .resolve(WaitForShake, GameMessage.CompletedShake())
         .resolve(WaitWithNote, GameMessage.CompletedWaitWithNote())
         .expect(HtmlLocator.role("status"))
-        .toBeAbsent();
+        .toHaveText("");
     }),
   );
 
   it.effect("says when the board could not be read, and reads it again on request", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Game, { track, popupOpen: false });
+      const scene = yield* HtmlScene.make(Game, { track, next: null, popupOpen: false });
       scene
         .loadFailed("board", new Trouble({ reason: "Unreachable" }))
         .expect(alert)
@@ -169,12 +172,12 @@ describe("Game", () => {
 
   it.effect("offers another Track, and no retry, when this one has no words", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Game, { track, popupOpen: false });
+      const scene = yield* HtmlScene.make(Game, { track, next: null, popupOpen: false });
       scene
         .loadFailed("board", new Trouble({ reason: "TrackUnavailable" }))
         .expect(alert)
-        .toHaveText("No words for this Track yet.")
-        .expect(Locator.text("Pick another Track above."))
+        .toHaveText("No words here yet.")
+        .expect(Locator.text("Pick another word."))
         .toExist()
         .expect(button("Try again"))
         .toBeAbsent();

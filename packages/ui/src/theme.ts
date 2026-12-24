@@ -1,11 +1,7 @@
 /**
- * The theme is a `data-theme` attribute on `<html>`, which the token file
- * already honours in both directions. Dark is the default, so both apps render
- * `data-theme="dark"` and this script only has to correct it for someone who
- * has chosen otherwise.
- *
- * `@afiefabd/design`, which the landing page is built on, reads a `dark` class
- * instead. The Marks still read `data-theme`, so the two always change together.
+ * The theme is a `dark` class on `<html>`, which `@afiefabd/design` and the Marks
+ * read. Dark is the default, so both apps render `class="dark"` and this script
+ * only has to correct it for someone who has chosen otherwise.
  *
  * The choice lives in a cookie rather than `localStorage` because the landing
  * page and the play app are separate origins (ADR 0006), and `localStorage`
@@ -20,7 +16,7 @@ export const THEME_COOKIE = "wordlex-theme";
 
 export type Theme = "light" | "dark";
 
-export const themeInitScript = `try{var m=document.cookie.match(/(?:^|;\\s*)${THEME_COOKIE}=(light|dark)(?:;|$)/);if(m){var r=document.documentElement;r.dataset.theme=m[1];r.classList.toggle("dark",m[1]==="dark")}}catch(e){}`;
+export const themeInitScript = `try{var m=document.cookie.match(/(?:^|;\\s*)${THEME_COOKIE}=(light|dark)(?:;|$)/);if(m)document.documentElement.classList.toggle("dark",m[1]==="dark")}catch(e){}`;
 
 /**
  * Remembers the choice for a year. Deliberately not `HttpOnly` — the toggle and

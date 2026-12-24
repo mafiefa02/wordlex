@@ -29,9 +29,14 @@ window.play = {
   click: (element) =>
     element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })),
 
-  /** Opens a Track by the name on its pill. */
+  /** The links of the sidebar. They are in the page at every width, and hidden below 900px. */
+  links: () => [...document.querySelectorAll("nav[aria-label=Today] a")],
+
+  /** Opens a Track by its name, such as "Basa Sunda, 7 letters". */
   track: (name) =>
-    window.play.click([...document.querySelectorAll("nav a")].find((a) => a.textContent === name)),
+    window.play.click(
+      window.play.links().find((a) => a.getAttribute("aria-label").startsWith(name)),
+    ),
 
   ready: () =>
     window.play.until(() => document.querySelector("[data-next], [data-mark], [role=alert]")),
@@ -45,7 +50,7 @@ window.play = {
     for (const letter of word) press(letter);
     await sleep(60);
     press("Enter");
-    await until(() => marks() > before || document.querySelector("output"));
+    await until(() => marks() > before || document.querySelector("output").textContent);
     await sleep(1200);
   },
 
@@ -66,12 +71,13 @@ window.play = {
 
   /** What the page says, without a screenshot. */
   read: () => ({
-    track: [...document.querySelectorAll("nav [aria-current]")].map((a) => a.textContent),
+    track: document.querySelector("nav [aria-current]")?.getAttribute("aria-label"),
+    today: window.play.links().map((a) => a.getAttribute("aria-label")),
     rows: [...document.querySelectorAll("[aria-label=Board] > div")].map((row) =>
       [...row.children].map((it) => it.textContent + (it.dataset.mark?.[0] ?? "")).join(" "),
     ),
     alert: document.querySelector("[role=alert]")?.textContent,
-    note: document.querySelector("output")?.textContent,
+    note: document.querySelector("output")?.textContent || undefined,
     result: document.querySelector("section[aria-label=Result]")?.textContent,
     dialog: document.querySelector("[role=dialog]")?.textContent,
     focus: document.activeElement?.textContent.trim().slice(0, 30),

@@ -37,7 +37,7 @@ const DEFAULT: Track = { language: "en", length: 5 };
           type="button"
           popovertarget="length-menu"
           aria-describedby="length-menu-label"
-          class="press hit inline-flex h-[1.36em] w-[1.9em] cursor-pointer items-center justify-center gap-[0.14em] rounded-[0.2em] bg-secondary align-[0.06em] text-[0.78em] leading-none inset-ring inset-ring-input [anchor-name:--length-menu] hover:bg-accent"
+          class="hit inline-flex h-[1.36em] w-[1.9em] press cursor-pointer items-center justify-center gap-[0.14em] rounded-[0.2em] bg-secondary align-[0.06em] text-[0.78em] leading-none inset-ring inset-ring-input [anchor-name:--length-menu] hover:bg-accent"
         >
           {LENGTHS.map((length) => (
             <span data-length={length} hidden={length !== DEFAULT.length}>
@@ -58,7 +58,7 @@ const DEFAULT: Track = { language: "en", length: 5 };
           type="button"
           popovertarget="lang-menu"
           aria-describedby="lang-menu-label"
-          class="group press hit flex min-h-(--cap) cursor-pointer items-center gap-2.5"
+          class="group hit flex min-h-(--cap) press cursor-pointer items-center gap-2.5"
         >
           {LANGUAGES.map((language) => (
             <span data-lang={language} hidden={language !== DEFAULT.language}>

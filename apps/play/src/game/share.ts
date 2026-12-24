@@ -1,6 +1,6 @@
 import type { WordlexDay } from "@wordlex/domain/day";
 import type { Mark } from "@wordlex/domain/mark";
-import { guessBudget, LANGUAGE_NAMES, type Track } from "@wordlex/domain/track";
+import { guessBudget, type Track, trackLabel } from "@wordlex/domain/track";
 import type { Board } from "#api/Api";
 
 /*
@@ -22,13 +22,13 @@ export const dayLabel = (day: WordlexDay) => {
 };
 
 export const resultLine = ({ guesses, status }: Board) =>
-  status === "won" ? `Solved in ${guesses.length}.` : "Out of Guesses.";
+  status === "won" ? `Solved in ${guesses.length}` : "Out of guesses";
 
 /** Only the Guesses that were made: in a grid of text, a blank square reads as a Mark. */
-export const shareText = (board: Board, { language, length }: Track) =>
+export const shareText = (board: Board, track: Track) =>
   [
-    `WORDLEX · ${LANGUAGE_NAMES[language]} ${length} Tiles`,
-    `${dayLabel(board.day)} · ${board.status === "won" ? board.guesses.length : "X"}/${guessBudget(length)}`,
+    `WORDLEX · ${trackLabel(track)}`,
+    `${dayLabel(board.day)} · ${board.status === "won" ? board.guesses.length : "X"}/${guessBudget(track.length)}`,
     "",
     ...board.guesses.map(({ marks }) => marks.map((mark) => SQUARE[mark]).join("")),
     "",

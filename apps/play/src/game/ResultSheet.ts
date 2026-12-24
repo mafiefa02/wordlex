@@ -1,12 +1,13 @@
-import { dayEndsAt } from "@wordlex/domain/day";
-import { guessBudget, LANGUAGE_NAMES } from "@wordlex/domain/track";
-import { DateTime, Effect, Schema, Stream } from "effect";
+import { guessBudget, SHORT_NAMES, trackLabel } from "@wordlex/domain/track";
+import { Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlFiles } from "effect/ui/html";
 import { Board, Track } from "#api/Api";
 import { buttonClass } from "#components/buttonClass";
-import { LogoMark } from "#components/Logo";
+import { icon } from "#components/icons";
+import { untilEndOf } from "#rollover";
+import { trackHref } from "#routes";
 import { GetStoryCard } from "./GetStoryCard.ts";
 import { resultLine, shareText } from "./share.ts";
 
@@ -66,7 +67,7 @@ export const WaitWithCopyLabel = Command.make("play/WaitWithCopyLabel", { mode: 
 );
 
 /**
- * A press anywhere else puts the sheet away: on the blurred board, or on the Track bar above it.
+ * A press anywhere else puts the sheet away: on the blurred board, on the header, or on the sidebar.
  * It listens for the start of a press, so the press that opened the sheet cannot close it on the
  * way up, and a result can be dragged over to select it.
  */
@@ -82,7 +83,7 @@ export const WatchOutsidePress = Mount.makeStream("WatchOutsidePress", {}, (shee
 
 /* Empty by default, so an unspent Guess is an outline and a spent one is a Mark. */
 const CELL =
-  "size-[15px] rounded-[3px] shadow-[inset_0_0_0_1px_var(--border)] motion-safe:animate-mini-in motion-safe:[animation-delay:calc(var(--i)*22ms)] data-mark:bg-(--mark-bg) data-mark:shadow-none";
+  "size-[18px] rounded-[4px] inset-ring inset-ring-input motion-safe:animate-mini-in motion-safe:[animation-delay:calc(var(--i)*22ms)] data-mark:bg-(--mark-bg) data-mark:inset-ring-0";
 
 /**
  * The result of a finished Game, built to be screenshotted.
@@ -93,7 +94,12 @@ const CELL =
  */
 export const ResultSheetNoDeps = Html.component({
   name: "ResultSheet",
-  props: Schema.Struct({ board: Board, track: Track }),
+  props: Schema.Struct({
+    board: Board,
+    track: Track,
+    /** The Track to go to from here, or null when none is left or nobody knows. */
+    next: Schema.NullOr(Track),
+  }),
   model: Schema.Struct({
     copyLabel: Schema.Literals(["Copy result", "Copied", "Could not copy"]),
     dayOver: Schema.Boolean,
@@ -121,19 +127,12 @@ export const ResultSheetNoDeps = Html.component({
     EndedDay: ($) => $.evolve({ dayOver: true }),
   },
   subscriptions: ({ props }) => [
-    // One timer set for the rollover, not a clock that ticks.
     Subscription.make("EndOfDay", props.board.day, (day) =>
-      Stream.fromEffect(
-        Effect.gen(function* () {
-          const now = yield* DateTime.now;
-          yield* Effect.sleep(Math.max(0, dayEndsAt(day).getTime() - DateTime.toEpochMillis(now)));
-          return ResultSheetMessage.EndedDay();
-        }),
-      ),
+      Stream.fromEffect(Effect.as(untilEndOf(day), ResultSheetMessage.EndedDay())),
     ),
   ],
   view: (h, model) => {
-    const { board, track } = h.props;
+    const { board, next, track } = h.props;
     const rows = Array.from({ length: guessBudget(track.length) }, (_, row) => row);
     const columns = Array.from({ length: track.length }, (_, column) => column);
     const card = AsyncResult.isSuccess(h.queries.card) ? h.queries.card.value : undefined;
@@ -141,44 +140,49 @@ export const ResultSheetNoDeps = Html.component({
     return h.section
       .attr("aria-label", "Result")
       .class(
-        "motion-safe:animate-sheet-up fixed inset-x-0 bottom-0 z-20 mx-auto grid max-w-[540px] justify-items-center gap-3 rounded-t-xl border-t border-border bg-popover px-5 pt-6 pb-[calc(24px+env(safe-area-inset-bottom))] shadow-[0_-20px_50px_-30px_rgb(0_0_0/0.6)]",
+        "motion-safe:animate-sheet-up absolute inset-x-0 bottom-0 z-20 mx-auto grid max-h-full max-w-[440px] justify-items-center gap-4 overflow-y-auto overscroll-contain rounded-t-2xl bg-popover px-5 pt-6 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-overlay",
       )
       .onMount(WatchOutsidePress())
       .children(
-        h.p
-          .class(
-            "flex items-center gap-2 text-[11px] font-semibold tracking-[0.07em] text-muted-foreground uppercase",
-          )
+        h.div
+          .class("text-center")
           .children(
-            LogoMark(h, 14),
-            `WordleX · ${LANGUAGE_NAMES[track.language]} ${track.length} Tiles`,
+            h.h2.class("text-2xl").children(resultLine(board)),
+            h.p.class("text-base text-muted-foreground").children(trackLabel(track)),
           ),
-        h.h2.class("text-[22px] font-semibold tracking-[-0.02em]").children(resultLine(board)),
         board.status !== "won" &&
           model.dayOver &&
           board.answer !== undefined &&
-          h.p.class("text-[22px] font-bold tracking-[0.06em] uppercase").children(board.answer),
+          h.p.class("text-2xl font-bold uppercase").children(board.answer),
         // Every row of the budget, so that it reads the same as the board behind it.
-        h.div.class("grid gap-[3px]").children(
+        h.div.class("grid gap-1").children(
           rows.map((row) =>
-            h.div
-              .class("grid [grid-template-columns:repeat(var(--len),15px)] gap-[3px]")
-              .style({ "--len": String(track.length) })
-              .children(
-                columns.map((column) =>
-                  h.span
-                    .class(CELL)
-                    .style({ "--i": String(row * track.length + column) })
-                    .attr("data-mark", board.guesses[row]?.marks[column]),
-                ),
+            h.div.class("flex gap-1").children(
+              columns.map((column) =>
+                h.span
+                  .class(CELL)
+                  .style({ "--i": String(row * track.length + column) })
+                  .attr("data-mark", board.guesses[row]?.marks[column]),
               ),
+            ),
           ),
         ),
-        h.p.class("text-sm text-muted-foreground").children("Next Daily at 00:00 WIB."),
-        h.div.class("flex flex-wrap justify-center gap-2").children(
+        h.p.class("text-base text-muted-foreground").children("New words at 00:00 WIB"),
+        h.div.class("grid w-full grid-cols-2 gap-2").children(
+          next !== null &&
+            h.a
+              .attr("href", trackHref(next))
+              .class(buttonClass("primary", "lg"), "col-span-2")
+              .children(`Next: ${SHORT_NAMES[next.language]}, ${next.length} letters`),
+          // The label is the whole confirmation: a note would land under the sheet.
           h.button
             .attr("type", "button")
-            .class(buttonClass("default", "lg"))
+            .class(buttonClass("neutral", "lg"))
+            .on("click", ResultSheetMessage.ClickedCopy())
+            .children(model.copyLabel),
+          h.button
+            .attr("type", "button")
+            .class(buttonClass(next === null ? "primary" : "neutral", "lg"))
             .disabled(card === undefined)
             .on("click", () => card && ResultSheetMessage.ClickedShare({ card }))
             .children(
@@ -188,18 +192,12 @@ export const ResultSheetNoDeps = Html.component({
                   ? "Share image"
                   : "Save image",
             ),
-          // The label is the whole confirmation: a note would land on the sheet.
-          h.button
-            .attr("type", "button")
-            .class(buttonClass("secondary", "lg"))
-            .on("click", ResultSheetMessage.ClickedCopy())
-            .children(model.copyLabel),
-          h.button
-            .attr("type", "button")
-            .class(buttonClass("outline", "lg"))
-            .on("click", ResultSheetMessage.ClickedClose())
-            .children("Close"),
         ),
+        h.button
+          .attrs({ type: "button", "aria-label": "Close" })
+          .class(buttonClass("ghost", "icon"), "absolute top-3 right-3")
+          .on("click", ResultSheetMessage.ClickedClose())
+          .children(icon(h, "x", "size-4 stroke-[1.5]")),
       );
   },
 });

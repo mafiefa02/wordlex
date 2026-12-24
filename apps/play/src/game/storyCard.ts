@@ -1,5 +1,5 @@
 import type { Mark } from "@wordlex/domain/mark";
-import { guessBudget, LANGUAGE_NAMES, type Language, type Track } from "@wordlex/domain/track";
+import { guessBudget, type Track, trackLabel } from "@wordlex/domain/track";
 import { Effect } from "effect";
 import type { Board } from "#api/Api";
 import { dayLabel, PLAY_ADDRESS, resultLine } from "./share.ts";
@@ -20,19 +20,13 @@ const BAND_BOTTOM = H - 310;
   never having — and `oklch()` is not safe in a canvas fillStyle everywhere the
   tokens are. The values are the dark theme's, copied.
 */
-const BG = "#09090b";
-const FG = "#fafafa";
-const MUTED = "#a1a1aa";
-const LINE = "rgb(255 255 255 / 0.14)";
+const BG = "#090a0c";
+const FG = "#f1f4f7";
+const MUTED = "#a5aab0";
+const LINE = "#3a3c3e";
 const MARKS: Record<Mark, string> = { exact: "#47c79c", present: "#c08a20", absent: "#2f3633" };
-const HUES: Record<Language, string> = {
-  en: "#5289de",
-  id: "#26a87f",
-  su: "#c08a20",
-  jv: "#c44e9b",
-};
 
-const FAMILY = "'Geist Variable', system-ui, sans-serif";
+const FAMILY = "'Plus Jakarta Sans Variable', system-ui, sans-serif";
 const font = (weight: number, size: number) => `${weight} ${size}px ${FAMILY}`;
 
 type Ink = { font: string; fill: string; track?: number; align?: CanvasTextAlign };
@@ -58,22 +52,21 @@ function measure(ctx: CanvasRenderingContext2D, string: string, face: string, tr
 }
 
 /* The logo mark, same geometry as `packages/ui`: four tiles at 0.456 of the box,
-   rotated 45 degrees about their own centres, one per language hue in
-   Dictionary order. */
+   rotated 45 degrees about their own centres. */
 function logoMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   const tile = size * 0.456;
   const radius = Math.max(1, size * 0.087);
-  const spots: [number, number, Language][] = [
-    [x + tile / 2, y + tile / 2, "en"],
-    [x + size - tile / 2, y + tile / 2, "id"],
-    [x + tile / 2, y + size - tile / 2, "su"],
-    [x + size - tile / 2, y + size - tile / 2, "jv"],
+  const spots: [number, number][] = [
+    [x + tile / 2, y + tile / 2],
+    [x + size - tile / 2, y + tile / 2],
+    [x + tile / 2, y + size - tile / 2],
+    [x + size - tile / 2, y + size - tile / 2],
   ];
-  for (const [cx, cy, language] of spots) {
+  for (const [cx, cy] of spots) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = HUES[language];
+    ctx.fillStyle = FG;
     ctx.beginPath();
     ctx.roundRect(-tile / 2, -tile / 2, tile, tile, radius);
     ctx.fill();
@@ -83,9 +76,9 @@ function logoMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: num
 
 /** Mark and wordmark together, centred on `cx`. */
 function lockup(ctx: CanvasRenderingContext2D, cx: number, y: number, size: number) {
-  const gap = size * 0.33;
-  const face = font(700, Math.round(size * 0.78));
-  const track = size * -0.045;
+  const gap = size * 0.4;
+  const face = font(700, Math.round(size * 0.8));
+  const track = size * -0.024;
   const left = cx - (size + gap + measure(ctx, "WORDLEX", face, track)) / 2;
   logoMark(ctx, left, y - size / 2, size);
   write(ctx, "WORDLEX", left + size + gap, y + size * 0.29, {
@@ -133,19 +126,18 @@ function drawBoard(
   }
 }
 
-function drawCard(ctx: CanvasRenderingContext2D, board: Board, { language, length }: Track) {
+function drawCard(ctx: CanvasRenderingContext2D, board: Board, track: Track) {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, W, H);
 
   lockup(ctx, W / 2, BAND_TOP + 80, 54);
-  write(ctx, `${LANGUAGE_NAMES[language]} · ${length} Tiles`, W / 2, 432, {
-    font: font(600, 30),
+  write(ctx, trackLabel(track), W / 2, 432, {
+    font: font(500, 32),
     fill: MUTED,
-    track: 2.4,
   });
-  write(ctx, resultLine(board), W / 2, 552, { font: font(600, 76), fill: FG, track: -1.6 });
+  write(ctx, resultLine(board), W / 2, 552, { font: font(700, 76), fill: FG, track: -1.6 });
 
-  drawBoard(ctx, board.guesses, length);
+  drawBoard(ctx, board.guesses, track.length);
 
   write(ctx, dayLabel(board.day), W / 2, BAND_BOTTOM - 110, { font: font(500, 30), fill: MUTED });
   write(ctx, PLAY_ADDRESS, W / 2, BAND_BOTTOM - 38, {
@@ -163,7 +155,7 @@ export const storyCard = Effect.fn("storyCard")(function* (board: Board, track: 
   // A canvas falls back to a system font without a word when it does not have the one it was told
   // to use, so each weight is loaded before the first stroke.
   yield* Effect.forEach(
-    [font(700, 42), font(600, 76), font(500, 30)],
+    [font(700, 76), font(500, 30)],
     (face) => Effect.promise(() => document.fonts.load(face)),
     { concurrency: "unbounded", discard: true },
   );

@@ -10,13 +10,9 @@
     "check": "astro check"
   },
   "dependencies": {
-    "@afiefabd/design": "^0.3.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@wordlex/domain": "workspace:*",
     "@wordlex/ui": "workspace:*",
-    "astro": "^7.5.3",
-    "tailwindcss": "catalog:"
+    "astro": "^7.5.3"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

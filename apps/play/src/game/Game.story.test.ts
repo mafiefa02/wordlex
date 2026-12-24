@@ -6,6 +6,7 @@ import { Story } from "effect/ui/testing";
 import type { Board } from "#api/Api";
 import {
   Game,
+  GameEvents,
   GameMessage,
   KeepBoard,
   ReadBoardAgain,
@@ -20,7 +21,7 @@ import {
 import { Trouble } from "./Trouble.ts";
 
 const track = { language: "en", length: 5 } as const;
-const props = { track, popupOpen: false };
+const props = { track, next: null, popupOpen: false };
 const day = wordlexDay();
 const empty: Board = { day, status: "playing", guesses: [] };
 const after = (status: Board["status"], count: number): Board => ({
@@ -76,7 +77,7 @@ describe("Game", () => {
   it.effect("refuses a short row, and a board whose WordleX Day is over, without sending", () =>
     Effect.gen(function* () {
       const story = type(yield* opened(empty), "CRE").send(enter);
-      assert.strictEqual(story.model.note?.text, "Not enough Tiles.");
+      assert.strictEqual(story.model.note?.text, "Not enough letters.");
       story
         .expectExact(WaitWithNote, WaitForShake)
         .resolve(WaitForShake, GameMessage.CompletedShake())
@@ -117,7 +118,8 @@ describe("Game", () => {
         .send(enter)
         .resolve(SendGuess, GameMessage.ScoredGuess({ game }))
         .expectExact(KeepBoard.make({ track, game }), WaitForReveal.make({ millis: 720 }))
-        .resolve(KeepBoard, Component.noop)
+        .emitted(GameEvents.ToggledTurning({ turning: true }))
+        .resolve(KeepBoard, null)
         .loaded("board", game);
       expect(story.model).toMatchObject({
         typed: "",
@@ -127,6 +129,7 @@ describe("Game", () => {
 
       story
         .resolve(WaitForReveal, GameMessage.CompletedReveal())
+        .emitted(GameEvents.ToggledTurning({ turning: false }))
         .expectExact(WaitBeforeSheet.make({ millis: 380 }), WaitForHop.make({ millis: 780 }));
       expect(story.model).toMatchObject({ row: Row.Typing(), hopping: true });
 
@@ -145,7 +148,7 @@ describe("Game", () => {
         .send(enter)
         .resolve(SendGuess, GameMessage.ScoredGuess({ game }))
         .expectExact(KeepBoard, WaitBeforeSheet.make({ millis: 0 }))
-        .resolve(KeepBoard, Component.noop)
+        .resolve(KeepBoard, null)
         .resolve(WaitBeforeSheet, GameMessage.CompletedWaitBeforeSheet());
       expect(story.model).toMatchObject({ row: Row.Typing(), hopping: false, sheet: true });
     }),
@@ -156,7 +159,7 @@ describe("Game", () => {
       const story = type(yield* opened(empty), "CREAK")
         .send(enter)
         .resolve(SendGuess, GameMessage.RefusedUnknownWord({ game: empty }))
-        .resolve(KeepBoard, Component.noop)
+        .resolve(KeepBoard, null)
         .resolve(WaitForShake, GameMessage.CompletedShake())
         .resolve(WaitWithNote, GameMessage.CompletedWaitWithNote());
       expect(story.model).toMatchObject({ typed: "CREAK", row: Row.Typing() });
@@ -168,8 +171,26 @@ describe("Game", () => {
       const story = type(yield* opened(empty), "CREAK")
         .send(enter)
         .resolve(SendGuess, GameMessage.FoundGameOver({ game: after("lost", 6) }))
-        .resolve(KeepBoard, Component.noop);
+        .resolve(KeepBoard, null);
       expect(story.model).toMatchObject({ typed: "", sheet: true });
+    }),
+  );
+
+  it.effect("holds a note that came under the sheet until the sheet is away", () =>
+    Effect.gen(function* () {
+      const story = type(yield* opened(empty), "CREAK")
+        .send(enter)
+        .loaded("board", after("won", 1))
+        .keepPending(SendGuess)
+        .send(GameMessage.ClickedSeeResult())
+        .resolve(SendGuess, GameMessage.FailedGuess({ reason: "Unexpected" }))
+        .resolve(WaitWithNote, GameMessage.CompletedWaitWithNote());
+      assert.strictEqual(story.model.note?.text, "Something went wrong.");
+
+      story
+        .send(GameMessage.RequestedCloseResultSheet())
+        .resolve(WaitWithNote, GameMessage.CompletedWaitWithNote());
+      expect(story.model.note).toBeNull();
     }),
   );
 

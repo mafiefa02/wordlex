@@ -7,27 +7,29 @@ import type { Board as BoardData } from "#api/Api";
   the width of the viewport allows, and what its height allows. The height keeps a 6-Tile board,
   which has seven rows, from running under the keyboard on a phone.
 
-  410px is everything above and below the board, with the Track bar on two lines. It includes the
-  strip under the board, which always reserves two lines. Change one and change the other.
+  `--chrome` is everything above and below the board, and about 20px of air. Beside the sidebar that
+  is the padding around the board (12), its gap to the strip (12), the strip, which always reserves
+  two lines (40), and the keyboard (190). Below 900px the header adds 48. Change one and change the
+  other.
 
   The floor stops a very short viewport, such as a phone held sideways, from shrinking the board to
   nothing. The page scrolls there instead.
 */
 const BOARD =
-  "relative grid gap-1.5 [--tile:max(28px,min(60px,calc((min(100vw,540px)-32px-(var(--len)-1)*6px)/var(--len)),calc((100dvh-410px-(var(--rows)-1)*6px)/var(--rows))))]";
+  "relative grid gap-1.5 [--chrome:326px] [--tile:max(28px,min(56px,calc((min(100vw,540px)-32px-(var(--len)-1)*6px)/var(--len)),calc((100dvh-var(--chrome)-env(safe-area-inset-bottom)-(var(--rows)-1)*6px)/var(--rows))))] sidebar:[--chrome:274px]";
 
 const ROW = "grid gap-1.5 [grid-template-columns:repeat(var(--len),var(--tile))]";
 
 const TILE = [
   // `opacity` and `translate` are in the transition so that the waiting wave eases back when it
   // stops. Dropping an animation returns the Tile to its base value in one frame otherwise.
-  "grid aspect-square w-(--tile) place-items-center rounded-md border border-border [font-size:calc(var(--tile)*0.46)] leading-none font-bold transition-[border-color,opacity,translate] duration-150 ease-out [backface-visibility:hidden]",
-  "data-filled:border-foreground/45",
+  "grid aspect-square w-(--tile) place-items-center rounded-[14%] border border-input [font-size:calc(var(--tile)*0.46)] leading-none font-bold transition-[border-color,opacity,translate] duration-150 ease-out [backface-visibility:hidden]",
+  "data-filled:border-muted-foreground",
   // A ring, because a caret would repaint for as long as the board is open.
-  "data-next:[border-color:color-mix(in_oklch,var(--hue),transparent_30%)] data-next:[box-shadow:inset_0_0_0_1px_color-mix(in_oklch,var(--hue),transparent_30%)]",
+  "data-next:border-foreground data-next:inset-ring data-next:inset-ring-foreground",
   "data-mark:border-transparent data-mark:bg-(--mark-bg) data-mark:text-(--mark-fg)",
   // Fainter while there is no board, so the grid reads as a frame and not as rows to fill.
-  "data-blank:[border-color:color-mix(in_oklch,var(--border),transparent_45%)]",
+  "data-blank:[border-color:color-mix(in_oklch,var(--input),transparent_45%)]",
 ].join(" ");
 
 /**

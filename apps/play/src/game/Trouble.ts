@@ -8,9 +8,9 @@ import { HttpClientError } from "effect/http";
 export const TROUBLE = {
   /** Nobody can say whether the request landed: it may be the answer that was lost. */
   Unreachable: "Could not reach the game.",
-  TrackUnavailable: "No words for this Track yet.",
-  GameTaken: "That Game is already being played.",
-  BoardExpired: "This board has expired. Refresh for the next Daily.",
+  TrackUnavailable: "No words here yet.",
+  GameTaken: "That game is already being played.",
+  BoardExpired: "These words have expired. Refresh for today’s.",
   Unexpected: "Something went wrong.",
 } as const;
 

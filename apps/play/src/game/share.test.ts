@@ -21,7 +21,7 @@ describe("shareText", () => {
   it("says the Track, the WordleX Day, the count and the Marks", () => {
     expect(shareText(won, EN5)).toBe(
       [
-        "WORDLEX · English 5 Tiles",
+        "WORDLEX · English, 5 letters",
         "4 Dec 2026 · 2/6",
         "",
         "⬛⬛⬛🟨⬛",
