@@ -4,10 +4,10 @@ import Sun from "@wordlex/ui/assets/sun.svg";
 import Button from "./Button.astro";
 ---
 
-{/* CSS picks the icon from `data-theme`, so it is right on the first frame, before any script. */}
-<Button variant="ghost" size="icon" aria-label="Switch theme" data-theme-toggle>
-  <Sun class="hidden size-4 dark:block" aria-hidden="true" />
-  <Moon class="size-4 dark:hidden" aria-hidden="true" />
+{/* CSS picks the icon from the theme on `<html>`, so it is right on the first frame, before any script. */}
+<Button variant="icon" aria-label="Switch theme" data-theme-toggle>
+  <Sun class="hidden size-4 stroke-[1.5] dark:block" aria-hidden="true" />
+  <Moon class="size-4 stroke-[1.5] dark:hidden" aria-hidden="true" />
 </Button>
 
 <script>
@@ -22,6 +22,7 @@ import Button from "./Button.astro";
     const root = document.documentElement;
     const next: Theme = root.dataset.theme === "light" ? "dark" : "light";
     root.dataset.theme = next;
+    root.classList.toggle("dark", next === "dark");
     writeTheme(next, cookieDomain);
   });
 </script>

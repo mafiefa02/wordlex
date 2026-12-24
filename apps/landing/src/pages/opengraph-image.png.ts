@@ -11,9 +11,6 @@ const CANVAS = "#16161a";
 const OUTLINE = "#303038";
 const MARK = { exact: "#17805f", present: "#d9a233", absent: "#3a3a41" };
 
-/** en, id, su and jv: top left, top right, bottom left, bottom right. */
-const HUES = ["#5289de", "#26a87f", "#c08a20", "#c44e9b"];
-
 /** Marks only, never letters. Clients cache this image, so it outlives any WordleX Day. */
 const ROW = ["exact", "absent", "present", "exact", "absent", "exact", "present"] as const;
 
@@ -37,14 +34,14 @@ function logo(edge: number): Node {
   ];
   return div(
     { position: "relative", width: edge, height: edge },
-    corners.map((corner, index) =>
+    corners.map((corner) =>
       div({
         position: "absolute",
         ...corner,
         width: tile,
         height: tile,
         borderRadius: edge * 0.087,
-        background: HUES[index] ?? INK,
+        background: INK,
         transform: "rotate(45deg)",
       }),
     ),
@@ -84,7 +81,10 @@ const card = div(
         }),
       ),
     ),
-    div({ fontSize: 27, color: MUTED }, "Twelve Tracks open every day. Free, no Account needed."),
+    div(
+      { fontSize: 27, color: MUTED },
+      "A new word every day in four languages. Free, no account needed.",
+    ),
   ],
 );
 

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "./marks.css";
 
 /*
   With nothing set, the theme follows the operating system and needs no
@@ -70,14 +71,6 @@
   --color-level-3: var(--level-3);
   --color-level-4: var(--level-4);
 
-  /* One pair per Mark. Never say green/amber/grey — those are the presentation. */
-  --color-exact: var(--exact);
-  --color-exact-foreground: var(--exact-foreground);
-  --color-present: var(--present);
-  --color-present-foreground: var(--present-foreground);
-  --color-absent: var(--absent);
-  --color-absent-foreground: var(--absent-foreground);
-
   --color-chart-1: var(--lang-en);
   --color-chart-2: var(--lang-id);
   --color-chart-3: var(--lang-su);
@@ -128,13 +121,6 @@
   --level-3: #48b892;
   --level-4: #17805f;
 
-  --exact: #17805f;
-  --exact-foreground: #fbfcfa;
-  --present: #d9a233;
-  --present-foreground: #16201c;
-  --absent: #d5dad6;
-  --absent-foreground: #4a554f;
-
   --radius: 0.5rem;
 }
 
@@ -173,13 +159,6 @@
     --level-2: #17654e;
     --level-3: #219c77;
     --level-4: #47c79c;
-
-    --exact: #47c79c;
-    --exact-foreground: #131614;
-    --present: #c08a20;
-    --present-foreground: #131614;
-    --absent: #2f3633;
-    --absent-foreground: #a3aca7;
   }
 }
 
@@ -217,13 +196,6 @@
   --level-2: #17654e;
   --level-3: #219c77;
   --level-4: #47c79c;
-
-  --exact: #47c79c;
-  --exact-foreground: #131614;
-  --present: #c08a20;
-  --present-foreground: #131614;
-  --absent: #2f3633;
-  --absent-foreground: #a3aca7;
 }
 
 @layer base {

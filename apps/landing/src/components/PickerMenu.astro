@@ -1,0 +1,128 @@
+---
+import Check from "@wordlex/ui/assets/check.svg";
+
+interface Props {
+  /** The query parameter. The button that opens the menu targets `<name>-menu`, and so does its anchor. */
+  name: string;
+  label: string;
+  options: readonly { value: string; label: string; letter?: string }[];
+  selected: string;
+}
+
+const { name, label, options, selected } = Astro.props;
+const id = `${name}-menu`;
+---
+
+{/* `m-auto` centres the menu in a browser without anchor positioning. */}
+<div
+  id={id}
+  popover
+  role="radiogroup"
+  aria-labelledby={`${id}-label`}
+  class:list={[
+    "menu shadow-raised m-auto max-h-[304px] overflow-y-auto overscroll-contain rounded-xl bg-popover p-1 text-popover-foreground",
+    options.some(({ letter }) => letter) ? "min-w-58" : "min-w-32",
+  ]}
+  style={{ positionAnchor: `--${id}` }}
+  data-picker-menu
+>
+  <p id={`${id}-label`} class="sr-only">
+    {label}
+  </p>
+  {options.map((option) => (
+    <label class="group h-control-row text-control relative flex items-center gap-2.5 rounded-md px-2 font-medium hover:bg-accent">
+      {/* The radio is see-through and covers its row, so it takes the click and shows the focus ring. */}
+      <input
+        type="radio"
+        name={name}
+        value={option.value}
+        checked={option.value === selected}
+        class="absolute inset-0 cursor-pointer appearance-none rounded-md"
+      />
+      {option.letter && (
+        <span
+          class="grid size-6 shrink-0 place-items-center rounded-[5px] bg-secondary text-xs leading-none font-bold tracking-normal inset-ring inset-ring-input group-has-checked:bg-foreground group-has-checked:text-background group-has-checked:inset-ring-0"
+          aria-hidden="true"
+        >
+          {option.letter}
+        </span>
+      )}
+      {option.label}
+      <Check
+        class="invisible ml-auto size-4 stroke-[1.5] group-has-checked:visible"
+        aria-hidden="true"
+      />
+    </label>
+  ))}
+</div>
+
+<style>
+  /* The design system's `pop`, for a native popover: it reads attributes that only a component
+     library sets. */
+  .menu {
+    opacity: 0;
+    transform: scale(var(--enter-scale));
+    transform-origin: 24px 0;
+    transition:
+      opacity var(--duration-exit) var(--ease-out),
+      transform var(--duration-exit) var(--ease-out),
+      display var(--duration-exit) allow-discrete,
+      overlay var(--duration-exit) allow-discrete;
+  }
+
+  .menu:popover-open {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--duration-fast);
+
+    @starting-style {
+      opacity: 0;
+      transform: scale(var(--enter-scale));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu {
+      transform: none !important;
+    }
+  }
+
+  @supports (position-area: bottom) {
+    .menu {
+      inset: auto;
+      margin: 8px 0;
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-block;
+    }
+  }
+</style>
+
+<script>
+  for (const menu of document.querySelectorAll<HTMLElement>("[data-picker-menu]")) {
+    // An arrow key moves the selection by clicking the next radio, and that must not close the menu.
+    let arrowed = false;
+
+    menu.addEventListener("toggle", (event) => {
+      if (event.newState === "open") {
+        menu.querySelector<HTMLInputElement>("input:checked")?.focus();
+      }
+    });
+    menu.addEventListener("keydown", (event) => {
+      arrowed = event.key.startsWith("Arrow");
+      if (event.key !== "Enter" && event.key !== " ") return;
+      // Enter in a radio would submit the form.
+      event.preventDefault();
+      if (event.target instanceof HTMLInputElement) event.target.click();
+    });
+    menu.addEventListener("keyup", () => {
+      arrowed = false;
+    });
+    // Closing puts focus back on the button that opened the menu. The browser does that.
+    menu.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLInputElement && !arrowed) menu.hidePopover();
+    });
+    menu.addEventListener("focusout", ({ relatedTarget }) => {
+      if (relatedTarget instanceof Node && !menu.contains(relatedTarget)) menu.hidePopover();
+    });
+  }
+</script>

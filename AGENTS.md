@@ -61,13 +61,15 @@ Read what your task touches, not all of it.
 
 ## `apps/landing`
 
-- Static Astro, with no client framework. Declare each environment variable in the
-  `astro:env` schema of `astro.config.ts` and in `.env.example`.
+- Static Astro, with no client framework, on the `@afiefabd/design` design system. Its rules are in
+  `apps/landing/node_modules/@afiefabd/design/DESIGN.md` (ADR 0016).
+- Declare each environment variable in the `astro:env` schema of `astro.config.ts` and in
+  `.env.example`.
 
 ## `packages/ui`
 
-- CSS and plain assets, with no components. Use its tokens, not raw Tailwind colours
-  (ADR 0016).
+- CSS and plain assets, with no components. Both apps use its Marks. Only `apps/play` uses the rest
+  of its tokens. In either app, use tokens, not raw Tailwind colours (ADR 0016).
 
 ## Tests
 

@@ -4,6 +4,9 @@
  * `data-theme="dark"` and this script only has to correct it for someone who
  * has chosen otherwise.
  *
+ * `@afiefabd/design`, which the landing page is built on, reads a `dark` class
+ * instead. The Marks still read `data-theme`, so the two always change together.
+ *
  * The choice lives in a cookie rather than `localStorage` because the landing
  * page and the play app are separate origins (ADR 0006), and `localStorage`
  * does not cross one — a player who picked light on the landing page would have
@@ -17,7 +20,7 @@ export const THEME_COOKIE = "wordlex-theme";
 
 export type Theme = "light" | "dark";
 
-export const themeInitScript = `try{var m=document.cookie.match(/(?:^|;\\s*)${THEME_COOKIE}=(light|dark)(?:;|$)/);if(m)document.documentElement.dataset.theme=m[1]}catch(e){}`;
+export const themeInitScript = `try{var m=document.cookie.match(/(?:^|;\\s*)${THEME_COOKIE}=(light|dark)(?:;|$)/);if(m){var r=document.documentElement;r.dataset.theme=m[1];r.classList.toggle("dark",m[1]==="dark")}}catch(e){}`;
 
 /**
  * Remembers the choice for a year. Deliberately not `HttpOnly` — the toggle and

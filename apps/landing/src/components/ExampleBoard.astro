@@ -1,0 +1,43 @@
+---
+import { score } from "@wordlex/domain/score";
+import { guessBudget, type Track } from "@wordlex/domain/track";
+import type { HTMLAttributes } from "astro/types";
+import { EXAMPLES } from "../examples.ts";
+import Tile from "./Tile.astro";
+
+type Props = { track: Track } & HTMLAttributes<"div">;
+
+const { track, ...attributes } = Astro.props;
+const { language, length } = track;
+const words = EXAMPLES[language][length];
+const [, , answer] = words;
+const emptyRows = guessBudget(length) - words.length;
+---
+
+{/* `--board`, the width, comes from the parent. */}
+<div
+  class="grid gap-[5px] [--tile:calc((var(--board)-(var(--length)-1)*5px)/var(--length))]"
+  style={{ "--length": length }}
+  {...attributes}
+>
+  {words.map((word, row) => (
+    <div class="flex gap-[5px]">
+      {score(word, answer).map((mark, column) => (
+        <Tile
+          look={mark}
+          class="motion-safe:group-data-picked/form:animate-tile-in"
+          style={{ animationDelay: `${(row * length + column) * 22}ms` }}
+        >
+          {word[column]}
+        </Tile>
+      ))}
+    </div>
+  ))}
+  {Array.from({ length: emptyRows }, () => (
+    <div class="flex gap-[5px] max-sm:hidden">
+      {Array.from({ length }, () => (
+        <Tile look="empty" />
+      ))}
+    </div>
+  ))}
+</div>

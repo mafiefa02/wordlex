@@ -21,6 +21,17 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   jv: "Basa Jawa",
 };
 
+/**
+ * The landing page shows these one letter per Tile, in a single row. Ten letters is the most that
+ * stays readable on a 320px phone.
+ */
+export const SHORT_NAMES: Record<Language, string> = {
+  en: "English",
+  id: "Indonesia",
+  su: "Sunda",
+  jv: "Jawa",
+};
+
 /** How many Guesses a Game grants. One more than the word is long. */
 export function guessBudget(length: Length): number {
   return length + 1;
