@@ -178,6 +178,9 @@ async function readWikipedia(path) {
   };
 }
 
+/** On a clash the first map wins, so a word is displayed as its best source spells it. */
+const merge = (...maps) => new Map(maps.toReversed().flatMap((map) => map.entries().toArray()));
+
 /** A silently-empty source yields plausible-looking empty output, so refuse it. */
 function requireNonEmpty(label, collection) {
   const size = collection.size ?? collection.length;
@@ -244,8 +247,41 @@ const notAnswers = requireNonEmpty(
   wordSet(await readFile(new URL("data/not-answers.txt", REPO), "utf8")),
 );
 
+// Words that a Player or we found missing. Each row says whether the word can be an Answer.
+const extraWords = toLines(await readFile(new URL("data/extra-words.csv", REPO), "utf8"))
+  .slice(1)
+  .map((line) => {
+    const [language, word, inAnswerPool] = line.split(",");
+    return { language, word, isAnswer: inAnswerPool === "true" };
+  });
+requireNonEmpty("extra words", extraWords);
+const extras = (language) =>
+  displayMap(extraWords.filter((extra) => extra.language === language).map(({ word }) => word));
+const extraAnswers = new Set(
+  extraWords.filter(({ isAnswer }) => isAnswer).map(({ language, word }) => `${language} ${word}`),
+);
+
+const PREFIXES = ["", "di", "ku", "se", "ter", "ber", "be", "per", "pe", "me", "ke"];
+const SUFFIXES = ["", "nya", "ku", "mu", "lah", "kah", "kan", "an", "i"];
+
+/** Whether the word is an Indonesian word with a prefix, a suffix or both: `warna` in `warnai`. */
+const isInflected = (word) =>
+  PREFIXES.some(
+    (prefix) =>
+      word.startsWith(prefix) &&
+      SUFFIXES.some((suffix) => {
+        const base = word.slice(prefix.length, word.length - suffix.length);
+        return word.endsWith(suffix) && base.length >= 3 && base !== word && indonesian.has(base);
+      }),
+  );
+
 const english = displayMap(toLines(src["en_dict.txt"]));
-const indonesianDisplay = displayMap(toLines(src["id.txt"]));
+const indonesianDisplay = merge(
+  displayMap(toLines(src["id.txt"])),
+  extras("id"),
+  // The word list has few inflected words. These are the ones that film subtitles use.
+  displayMap([...idRank.keys()].filter(isInflected)),
+);
 
 /** The sources of SU or JV, from the most trusted to the least. */
 const regional = (language) => ({
@@ -263,15 +299,18 @@ for (const [language, sources] of Object.entries(regionals)) {
   }
 }
 
-/** On a clash the first map wins, so a word is displayed as its best source spells it. */
-const merge = (...maps) => new Map(maps.toReversed().flatMap((map) => map.entries().toArray()));
-
 /** The Dictionary for each language: everything typeable, pollution included. */
 const dictionaries = {
   en: english,
   id: indonesianDisplay,
-  su: merge(regionals.su.core, regionals.su.google, regionals.su.old, indonesianDisplay),
-  jv: merge(regionals.jv.core, regionals.jv.google, regionals.jv.old),
+  su: merge(
+    regionals.su.core,
+    regionals.su.google,
+    regionals.su.old,
+    extras("su"),
+    indonesianDisplay,
+  ),
+  jv: merge(regionals.jv.core, regionals.jv.google, regionals.jv.old, extras("jv")),
 };
 for (const [language, dictionary] of Object.entries(dictionaries)) {
   requireNonEmpty(`${language} dictionary`, dictionary);
@@ -295,8 +334,13 @@ function answerPool(language, length) {
       };
     }
     case "id": {
-      const pool = words.filter((w) => idRank.get(w) < FREQ_CUT);
-      return { pool, kept: pool.filter((w) => crossCount(w) < ID_THRESHOLD) };
+      const pool = words.filter(
+        (w) => extraAnswers.has(`id ${w}`) || (indonesian.has(w) && idRank.get(w) < FREQ_CUT),
+      );
+      return {
+        pool,
+        kept: pool.filter((w) => crossCount(w) < ID_THRESHOLD && !notAnswers.has(w)),
+      };
     }
     default: {
       const { core, google } = regionals[language];
@@ -304,6 +348,7 @@ function answerPool(language, length) {
       const isEnglish = (w) => english.has(w) && enRank.has(w);
       const pool = words.filter(
         (w) =>
+          extraAnswers.has(`${language} ${w}`) ||
           core.has(w) ||
           (google.has(w) && rank.get(w) < WIKI_CUT && !indonesian.has(w) && !isEnglish(w)),
       );

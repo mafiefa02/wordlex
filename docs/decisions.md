@@ -24,7 +24,7 @@ hold the database connection string. A lint rule stops browser code from importi
 
 ### 0004: How the word lists are derived
 
-`scripts/build-words.mjs` builds them, and `data/README.md` credits the sources. Five of its
+`scripts/build-words.mjs` builds them, and `data/README.md` credits the sources. Six of its
 choices look like bugs:
 
 - The Sundanese Dictionary contains the whole Indonesian one, and the Javanese Dictionary
@@ -35,14 +35,18 @@ choices look like bugs:
   contains Indonesian words itself.
 - Saka-NLP 0.2.8 only adds words to the Dictionary and never to the Answer Pool. Its
   Javanese half is mostly Indonesian words, and its author has since withdrawn it.
+- The Indonesian source has few inflected words: it has `warna` and not `warnai`. The build
+  adds the ones that film subtitles use, if a known word is left after the prefix and the
+  suffix are taken off. They can be typed, but they are never Answers. The test is loose, so
+  a few names and typing errors pass it too.
 - The Indonesian proper-noun filter also drops real words such as `agenda`. Nobody
   reviews the pools before launch, and a blunt filter beats none. It is also what keeps
   `allah` from being served as a puzzle.
 - The English filter needs macOS, for the cased dictionary at `/usr/share/dict/web2`.
 
 No public profanity list exists for Indonesian, Sundanese or Javanese. We wrote
-`data/not-answers.txt` by hand for the last two. It also holds names and foreign words that
-the filters miss. Indonesian has none yet.
+`data/not-answers.txt` by hand. It also holds names and foreign words that the filters miss.
+`data/extra-words.csv` is the opposite: words that every source lacks.
 
 ### 0009: Unknown Words are recorded and reviewed by a speaker
 

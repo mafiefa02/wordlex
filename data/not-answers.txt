@@ -1,32 +1,48 @@
-# Words that can be typed but are never an Answer in Sundanese or Javanese, one per line.
-# Written by hand, because no public list exists. No native speaker has reviewed it.
+# Words that can be typed but are never an Answer in Indonesian, Sundanese or
+# Javanese, one per line.
+# Written by hand, because no public list exists. No Sundanese or Javanese speaker has reviewed it.
 # When in doubt, add the word: a Player can still type it.
 
 # Vulgar words and insults
 anjing
 anjir
 anying
+banci
 bangke
 bangsat
+bedebah
 belegug
 bencong
+biadab
+bordil
 cabul
 entot
 ewean
 goblog
 goblok
 henceut
+idiot
+jahanam
+jalang
 jancok
 jancuk
 jembut
+kafir
 kampret
 kehed
+kelamin
+kencing
 kenthu
 kentu
+kentut
+keparat
+kondom
 kontol
+kunyuk
 lonte
 mampus
 memek
+mesum
 modar
 modol
 modyar
@@ -34,16 +50,27 @@ ngentot
 ngentu
 ngewe
 ngising
+orgasme
+pantat
 pantek
 pejuh
+pelacur
 peler
 pelir
 perek
+perkosa
+puting
+setan
+sialan
 silit
+sinting
+sperma
+sundal
 sundel
 telek
 tempik
 tetek
+tolol
 turuk
 
 # Names, foreign words, and words that are only Indonesian
@@ -54,6 +81,7 @@ cacai
 cadmium
 cipati
 comune
+count
 dekadeu
 diberi
 didakwa
@@ -73,6 +101,7 @@ kalinya
 kerana
 kluster
 kovalen
+kristus
 lainnya
 lantey
 lonyod
@@ -85,7 +114,10 @@ mustar
 natuan
 negrak
 parna
+partner
 pastina
+paulus
+photo
 pinyin
 piyul
 powiat
@@ -98,3 +130,4 @@ seorang
 sereal
 subordo
 warsih
+yesus
