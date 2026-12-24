@@ -150,7 +150,8 @@ describeApi("Badges", (test) => {
   test("has a row for every Badge the code can award, and no others", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const defined = yield* sql<{ id: string }>`select id from badge`;
-      expect(new Set(defined.map(({ id }) => id))).toEqual(new Set(Object.keys(BADGES)));
+      const defined = yield* sql`select id, name, description from badge order by id`;
+      const inCode = BADGES.map(({ id, name, description }) => ({ id, name, description }));
+      expect(inCode.toSorted((a, b) => (a.id < b.id ? -1 : 1))).toEqual(defined);
     }));
 });
