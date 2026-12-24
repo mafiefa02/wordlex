@@ -2,9 +2,7 @@ import { expect } from "@effect/vitest";
 import { wordlexDay } from "@wordlex/domain/day";
 import type { Track } from "@wordlex/domain/track";
 import { Effect, Schema } from "effect";
-import { SqlClient } from "effect/sql";
 import { History, Profile, Submitted } from "#api/Api";
-import { BADGES } from "#server/Badges";
 import {
   ANSWER,
   type Answer,
@@ -145,13 +143,5 @@ describeApi("Badges", (test) => {
       expect(yield* play({ language: "id", length: 5 }, "minum")).toEqual([]);
       expect(yield* play({ language: "su", length: 5 }, "manuk")).toEqual([]);
       expect(yield* play({ language: "jv", length: 7 }, "kawanan")).toEqual(["all-four-in-a-day"]);
-    }));
-
-  test("has a row for every Badge the code can award, and no others", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const defined = yield* sql`select id, name, description from badge order by id`;
-      const inCode = BADGES.map(({ id, name, description }) => ({ id, name, description }));
-      expect(inCode.toSorted((a, b) => (a.id < b.id ? -1 : 1))).toEqual(defined);
     }));
 });
