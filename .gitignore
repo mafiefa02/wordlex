@@ -3,17 +3,19 @@ node_modules/
 
 # Build output
 dist/
-.next/
-.output/
-.nitro/
-.tanstack/
-.turbo/
+.astro/
+.vercel/
 *.tsbuildinfo
+
+# Written by `vp config`
+.vite-hooks/_/
 
 # Local config
 .env
 .env.local
-.vercel
+
+# The Effect source, cloned by scripts/sync-reference-repos.ts
+.repos/
 
 # Word-list sources, refetched by scripts/build-words.mjs when missing
 data/.cache/

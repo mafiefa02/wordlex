@@ -1,7 +1,10 @@
 # The local database. One container on Supabase's own Postgres image, so the
 # extensions we depend on — pg_cron above all (ADR 0019) — are the same ones
 # production has. The full Supabase CLI stack would also give us Studio and the
-# rest, and we do not use any of it: `apps/api` reaches Postgres directly.
+# rest, and we do not use any of it: `apps/play` reaches Postgres directly.
+#
+# The name is fixed so that every worktree means the same two containers.
+name: wordlex
 services:
   db:
     image: supabase/postgres:17.6.1.166
@@ -22,8 +25,8 @@ services:
       timeout: 5s
       retries: 10
 
-  # The test database, which `pnpm --filter @wordlex/api test` migrates from
-  # scratch and truncates between tests. A second container rather than a second
+  # The test database, for tests that migrate from scratch and truncate between
+  # cases. A second container rather than a second
   # database in the first one, for two reasons: the suite truncates tables, and
   # pointing that at the container you develop against would eat your data — and
   # `POSTGRES_DB` below cannot be anything else. pg_cron installs into exactly

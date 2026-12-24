@@ -1,0 +1,56 @@
+---
+import LegalSection from "../components/LegalSection.astro";
+import { TERMS_UPDATED } from "../legal.ts";
+import LegalLayout from "../layouts/LegalLayout.astro";
+---
+
+<LegalLayout title="Terms" description="The terms you play WordleX under." updated={TERMS_UPDATED}>
+  <LegalSection title="What this is">
+    <p>
+      WordleX is a daily word game in English, Bahasa Indonesia, Basa Sunda and Basa Jawa, at five,
+      six and seven letters. It is free to play, with or without an Account.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Provided as-is">
+    <p>
+      The game is provided as-is and without warranty. It may be unavailable, lose data, or change
+      at any time. Nothing here is a guarantee that a Game, a Streak or a Badge will survive.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="The words">
+    <p>
+      Our Dictionaries and Answer Pools are derived from public sources. They contain mistakes, and
+      they are thinner in some languages than others. A word you know may be missing; that is an
+      Unknown Word, and it is written down so a speaker can review it. Nothing about a word
+      appearing here is a claim about its correctness.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Accounts">
+    <p>
+      Signing in is through Google and nothing else. An Account may be closed for abuse &mdash;
+      automated play, attempts to extract Answers, or anything that degrades the game for other
+      Players. You may have your own Account deleted at any time; see the{" "}
+      <a class="underline underline-offset-2 hover:text-foreground" href="/privacy">
+        privacy policy
+      </a>{" "}
+      for what that removes and what it leaves.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Changes">
+    <p>
+      These terms can change. The new version appears on this page with a new date above, and
+      continuing to play is how you accept it.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Governing law">
+    <p>
+      These terms are governed by the laws of the Republic of Indonesia, and any dispute about them
+      belongs to the Indonesian courts.
+    </p>
+  </LegalSection>
+</LegalLayout>

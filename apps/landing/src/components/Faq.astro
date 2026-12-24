@@ -1,0 +1,88 @@
+---
+import ChevronDown from "@wordlex/ui/assets/chevron-down.svg";
+
+const QUESTIONS = [
+  {
+    q: "Which languages can I play?",
+    a: "English, Bahasa Indonesia, Basa Sunda and Basa Jawa, each at five, six and seven letters. That is twelve Tracks.",
+  },
+  {
+    q: "Will there be more languages?",
+    a: "Yes. Four is where this started, not where it stops. A language needs a Dictionary and an Answer Pool built before it can have a Track, and that is the slow part.",
+  },
+  {
+    q: "Why not just five letters?",
+    a: "Because five is an English habit, not a rule. Six and seven letters play differently, and in some languages that is where the good words are.",
+  },
+  {
+    q: "Do I need an Account?",
+    a: "No. Every Track is playable without one. An Account is what makes your history last beyond the day.",
+  },
+  {
+    q: "How many words do I get a day?",
+    a: "Twelve at most, one per Track. Each Track issues one word per WordleX Day and you get one Game against it.",
+  },
+  {
+    q: "Can I keep playing once I have finished those?",
+    a: "Not until the next WordleX Day. There is no endless practice, which is deliberate: every Game you play is one that counts.",
+  },
+  {
+    q: "When does the day change?",
+    a: "At 00:00 WIB, UTC+7, the same instant for everyone. In London that is five in the afternoon.",
+  },
+  {
+    q: "I typed a real word and it was not accepted.",
+    a: "That is an Unknown Word, not a wrong Guess. Our Dictionary is most likely missing it. Nothing is scored, you keep your row, and the word is written down so a speaker can review it and add it.",
+  },
+  {
+    q: "What do you do with my data?",
+    a: "Very little. No analytics, no advertising, no third party trackers, nothing sold or shared. The privacy policy has the detail.",
+  },
+];
+---
+
+<div class="mt-8 flex w-full flex-col" data-faq>
+  {QUESTIONS.map(({ q, a }, index) => (
+    <div class="group/item not-last:border-b">
+      <h3 class="flex">
+        <button
+          type="button"
+          id={`faq-question-${index}`}
+          aria-controls={`faq-answer-${index}`}
+          aria-expanded={index === 0 ? "true" : "false"}
+          class="group/trigger flex flex-1 items-start justify-between rounded-lg border border-transparent py-2.5 text-left text-base font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {q}
+          <ChevronDown
+            class="pointer-events-none ml-auto size-4 shrink-0 text-muted-foreground group-aria-expanded/trigger:rotate-180"
+            aria-hidden="true"
+          />
+        </button>
+      </h3>
+      {/* A grid row can move between nothing and the answer's own height without measuring it.
+            `invisible` keeps a closed answer away from a screen reader. */}
+      <div
+        id={`faq-answer-${index}`}
+        role="region"
+        aria-labelledby={`faq-question-${index}`}
+        class="invisible grid grid-rows-[0fr] text-sm transition-[grid-template-rows,visibility] duration-200 ease-out group-has-aria-expanded/item:visible group-has-aria-expanded/item:grid-rows-[1fr]"
+      >
+        <div class="min-h-0 overflow-hidden">
+          <p class="max-w-[680px] pb-2.5 text-muted-foreground">{a}</p>
+        </div>
+      </div>
+    </div>
+  ))}
+</div>
+
+<script>
+  const triggers = document.querySelectorAll<HTMLButtonElement>("[data-faq] button");
+
+  for (const trigger of triggers) {
+    trigger.addEventListener("click", () => {
+      const wasOpen = trigger.ariaExpanded === "true";
+      for (const other of triggers) other.ariaExpanded = "false";
+      trigger.ariaExpanded = String(!wasOpen);
+    });
+  }
+</script>

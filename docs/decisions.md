@@ -18,8 +18,9 @@ The Answer and the Dictionary never reach the browser. Badges and Streaks are wo
 nothing if a browser can report its own results. The Dictionary is not a secret, but
 checking it on the server is how we learn which real words it is missing.
 
-A word the Dictionary lacks must never spend a row. Only `apps/api` may hold the
-database connection string, because that is all that keeps the word lists private.
+A word the Dictionary lacks must never spend a row. The pages and the API are one app, so
+the server's side of it is `apps/play/src/server`. Only that code may read the word lists or
+hold the database connection string. A lint rule stops browser code from importing it.
 
 ### 0004: How the word lists are derived
 
@@ -108,12 +109,18 @@ that expires at rollover. Losing it loses the Game.
 
 - `game.player_id` is null for these Games. Review queries use that null to treat
   anonymous evidence as weaker.
-- `POST /guess` without a token is a 401 and never starts a Game. Otherwise clearing
+- `POST /api/guess` without a token is a 401 and never starts a Game. Otherwise clearing
   a cookie would restart the day unnoticed.
+- The page answers that 401 by starting the Game and sending the same Guess again. Pressing
+  Enter on a full row is how a Player asks to play, so there is no Play button. It does this only
+  for a board of the current WordleX Day. It keeps one start key per Daily for the visit, so a cookie
+  cleared later in the visit that started the Game gets a 422, not a second Game. Do not start a Game when a page
+  opens: a Game with no Guess is Abandoned and pollutes the Solve Rate (0012).
 - A token never opens a Game that belongs to someone else's Player, because signing out
   leaves tokens behind.
-- Every write needs an allowlisted `Origin`. CORS does not stop a cross-site form POST,
-  and one to `/game` would overwrite a visitor's token.
+- Every write needs this app's own `Origin`, which is the origin of `BETTER_AUTH_URL`. A browser
+  sends a cross-site form POST without asking, and one to `/api/game` would overwrite a
+  visitor's token.
 
 ### 0026: What a Streak counts, and when a Game counts
 
@@ -130,14 +137,22 @@ sign-in.
 
 ## The API
 
-### 0006: Three subdomains with a shared session cookie
+### 0006: Two subdomains, with the API inside the game
 
-`wordlex.afiefabd.com`, `play.` and `api.` deploy separately. The session cookie is set
-on `wordlex.afiefabd.com`, so all three must stay under it. Do not widen it to
-`afiefabd.com`, which would send it to unrelated sites.
+`wordlex.afiefabd.com` is a static site. `play.wordlex.afiefabd.com` is one server that
+renders the game and answers `/api/*`, so the browser never makes a cross-origin call. The
+two deploy separately. Cookies that both need are set on `wordlex.afiefabd.com`, so both must
+stay under it. Do not widen them to `afiefabd.com`, which would send them to unrelated sites.
 
-The API is pinned to Singapore. It reaches Postgres through Supavisor in transaction
-mode, which cannot keep prepared statements, so the client sets `prepare: false`.
+Only the game reads the session cookie, but it stays on `wordlex.afiefabd.com` as well, through
+`AUTH_COOKIE_DOMAIN`. The old API set it there. If the variable went away, signing out would leave
+the old cookie in the browser. Browsers send the older of two cookies first and the sign-in
+library reads the first one, so that Player could not sign in again.
+
+The play server is pinned to Singapore. It reaches Postgres through Supavisor in transaction
+mode, which cannot keep prepared statements, so the client sets `prepare: false`. A request
+never holds two connections: it looks up the session before its transaction opens. Otherwise
+enough requests at once would each hold one and wait for another forever.
 
 ### 0010: No rate limit on our own routes
 
@@ -153,7 +168,7 @@ each server instance otherwise keeps its own count. **That is not configured yet
 
 `error.code` is the contract, and `error.message` may be reworded at any time. The
 status code alone is too coarse: a malformed body and a malformed word are both a 400.
-Unknown routes, uncaught errors and `/health` use the same shape. `POST /game` returns
+Unknown routes, uncaught errors and `/api/health` use the same shape. `POST /api/game` returns
 200 even when it creates a Game, so that callers cannot depend on which one happened.
 
 ### 0024: Writes carry an Idempotency-Key
@@ -161,15 +176,18 @@ Unknown routes, uncaught errors and `/health` use the same shape. `POST /game` r
 After a timeout, a client cannot know whether its Guess was counted. The key makes a
 retry safe. It names one intent, so every retry of that intent reuses it.
 
-- **On `POST /game` the key is a credential.** Whoever holds it gets the Game token. It
+- **On `POST /api/game` the key is a credential.** Whoever holds it gets the Game token. It
   must be a random uuid. A readable key such as `start:en:5` would hand one Player's
   Game to everyone else on that Track.
 - For an anonymous start, a key whose Game already has Guesses is refused with a 422.
-- `POST /guess` checks the key before the Game's status. Otherwise a retry of the
+- `POST /api/guess` checks the key before the Game's status. Otherwise a retry of the
   winning Guess would answer `GAME_OVER`.
 - The same key with a different word is a 422.
 - A replay returns the board as it is now, not a copy of the first response.
 - An Unknown Word records no key, because it spends no row.
+
+The `verify-play-writes` skill checks these rules in every order that requests can overlap. Run
+it before you change them.
 
 ### 0025: Google is the only way to sign in
 
@@ -179,6 +197,29 @@ linking. Anyone without a Google account can still play anonymously.
 A signed-in Player's Game is found by who they are, not by the token they hold.
 Deleting an Account needs a session under five minutes old, because signing in again is
 the only confirmation available.
+
+better-auth is pinned to 1.7.1. From 1.7.3 it no longer writes `account.issuer`, which is
+`NOT NULL` in our tables, so every first sign-in would fail. An upgrade needs a migration that
+drops that constraint first.
+
+### 0032: SQL through Effect, and no Drizzle
+
+Queries are SQL in `effect/sql`, on the `@effect/sql-pg` driver. Only Drizzle 1.0 has an Effect
+driver, and it refuses to read the migration folder that production was built from. The sign-in
+library cannot use that driver either, so Drizzle would have meant a second connection pool.
+
+`pnpm db:migrate` runs the files in `apps/play/migrations` with Effect's own migrator, which
+records them in `effect_sql_migrations`. A new migration is a handwritten `NNNN_name.sql` with the
+next number.
+
+- **Never edit a file that has run.** The old API applied the first eight with Drizzle, and
+  recorded a hash of each. The first `db:migrate` on such a database compares those hashes with
+  the files, and records the files as applied instead of running them again. One difference stops
+  it before it writes anything.
+- `drizzle.__drizzle_migrations` stays in production as the record of what happened. Nothing
+  writes to it.
+- `kysely` is here for the sign-in library alone, which builds its queries with it. It runs on
+  the app's own connections.
 
 ## The interface
 
@@ -190,7 +231,8 @@ fails for colour-blind readers. The graphs are not built yet.
 
 ### 0016: One UI package, and Marks told apart by lightness
 
-Both apps take their tokens and components from `packages/ui`. The three Marks differ in
+Both apps take their tokens, fonts and artwork from `packages/ui`. It is CSS and plain files,
+because Astro and Effect UI have no component format in common. The three Marks differ in
 lightness as well as hue, so they survive greyscale. Keep that, and a 4.5:1 contrast,
 when you change them. The rest of the interface is neutral so that the four language
 colours stand out.
@@ -202,8 +244,22 @@ posted a week later. The card is drawn on a canvas with its own fixed colours, b
 libraries that turn a page into an image fail without an error. It is drawn when the
 result sheet opens, because Safari refuses to share too long after a press.
 
-### 0031: Server state lives in TanStack Query
+### 0031: Server state lives in Effect UI queries
 
-Retries and automatic refetching are off. The Player already has a retry button, and a
-board that arrives mid-reveal would replace the Tiles during the animation. The
-`QueryClient` is created per request, so that one Player's board can never reach another.
+The board is never retried or refetched on its own. The Player already has a retry button,
+and a board that arrives mid-reveal would replace the Tiles during the animation. Effect UI
+refetches when the tab is shown again or the network returns, so a board query must set
+`refetchOnVisibility` and `refetchOnConnectivity` to `false`.
+
+A Guess comes back with its board, and a Command of its own, `KeepBoard`, puts that board into
+the query. The Command that sends the Guess must not declare the query. Effect UI reads again
+every query that a Command declares when it ends without a value for it, and a lost Guess ends
+that way.
+
+The last board is saved in the browser as a start for the next visit, never as the truth.
+[The saved board](board-offline-cache-design.md) says how.
+
+`layerHttp` builds a page's services once and shares them between requests. So no page may render
+anything that belongs to one Player. The board and the Account set `server: false`, and the browser
+asks for them. To render one Player's data on the server, provide the services per request with
+`HtmlServer.renderToHtml` instead.

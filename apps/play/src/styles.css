@@ -1,0 +1,178 @@
+@import "@wordlex/ui/globals.css";
+
+/*
+  The board's motion. All of it is one-shot — a Tile turns once when its Mark
+  lands, a row shakes once when a word is refused — with exactly one exception,
+  `row-waiting`, and the exception is deliberate. `game/Game.ts` waits for these
+  to end, so its durations are the ones here.
+
+  A Guess in flight lasts an unknown length of time, so nothing that runs a
+  fixed number of times can cover it: whatever it does, it finishes, and then a
+  slow Guess looks the same as a dead one. `row-waiting` is the one thing here
+  that repaints on a timer, it runs only while a request is actually out, and it
+  moves opacity and `translate` alone so the compositor can carry it without a
+  layout or paint. Nothing else in this app may follow it.
+*/
+@theme {
+  --animate-tile-pop: tile-pop 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-tile-flip: tile-flip 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-tile-hop: tile-hop 480ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-row-sent: row-sent 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-row-waiting: row-waiting 1100ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-row-shake: row-shake 380ms ease-out;
+  --animate-sheet-up: sheet-up 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-mini-in: mini-in 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-toast-in: toast-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-scrim-in: scrim-in 320ms ease-out both;
+
+  /* The sign-in dialog and the Account menu. */
+  --animate-fade-in: fade 100ms ease both;
+  --animate-fade-out: fade 100ms ease reverse both;
+  --animate-popup-in: popup-in 100ms ease both;
+  --animate-popup-out: popup-out 100ms ease both;
+}
+
+/* Both halves of the reveal live in one keyframe, so a Tile takes its Mark at
+   the midpoint of its own turn and nothing has to be timed against it. */
+@keyframes tile-flip {
+  0% {
+    transform: rotateX(0deg);
+    border-color: var(--border);
+    background-color: transparent;
+    color: var(--foreground);
+  }
+  49.9% {
+    border-color: var(--border);
+    background-color: transparent;
+    color: var(--foreground);
+  }
+  50% {
+    transform: rotateX(90deg);
+    border-color: transparent;
+    background-color: var(--mark-bg);
+    color: var(--mark-fg);
+  }
+  100% {
+    transform: rotateX(0deg);
+    border-color: transparent;
+    background-color: var(--mark-bg);
+    color: var(--mark-fg);
+  }
+}
+
+@keyframes tile-pop {
+  40% {
+    scale: 1.09;
+  }
+}
+
+@keyframes tile-hop {
+  40% {
+    translate: 0 -14px;
+  }
+  72% {
+    translate: 0 3px;
+  }
+}
+
+/* The Guess has gone; the row lifts once to say so. */
+@keyframes row-sent {
+  45% {
+    translate: 0 -4px;
+  }
+}
+
+/* ...and then the row settles, Tile by Tile, for as long as the Guess is out.
+   The Tiles carry their own `--i`, so the 75ms stagger a row is revealed
+   at is what makes this read as a wave rather than a pulse. */
+@keyframes row-waiting {
+  0%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  45% {
+    opacity: 0.45;
+    translate: 0 2px;
+  }
+}
+
+@keyframes row-shake {
+  20% {
+    translate: -7px;
+  }
+  40% {
+    translate: 7px;
+  }
+  62% {
+    translate: -4px;
+  }
+  82% {
+    translate: 3px;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes mini-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+    scale: 0.96;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A popup that hangs from a button also slides out of it, by `--popup-shift`. */
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--popup-shift, 0)) scale(0.95);
+  }
+}
+
+@keyframes popup-out {
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* One pair per Mark, set on whatever carries `data-mark` — a Tile, a key, or a
+   square in the result grid. Never say green/amber/grey (CONTEXT.md). */
+@layer components {
+  [data-mark="exact"] {
+    --mark-bg: var(--exact);
+    --mark-fg: var(--exact-foreground);
+  }
+  [data-mark="present"] {
+    --mark-bg: var(--present);
+    --mark-fg: var(--present-foreground);
+  }
+  [data-mark="absent"] {
+    --mark-bg: var(--absent);
+    --mark-fg: var(--absent-foreground);
+  }
+}

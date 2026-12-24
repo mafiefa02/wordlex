@@ -3,8 +3,8 @@
 # Vercel a crawl is a billed invocation (ADR 0006).
 #
 # A request, not a gate. Anything that means harm ignores this file, and it
-# does not stop scripted Games: those are made by POST /game on the API, which
-# a script reaches without ever loading this app. Putting a challenge in front
+# does not stop scripted Games: those are made by POST /api/game, which
+# a script reaches without ever loading a page. Putting a challenge in front
 # of that endpoint is still an open question.
 
 # Link previews are exempt. A share carries `play.wordlex.afiefabd.com` as

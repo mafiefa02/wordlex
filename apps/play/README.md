@@ -1,64 +1,134 @@
 # @wordlex/play
 
-The game, at `play.wordlex.afiefabd.com`. TanStack Start, so the Track lives in typed
-search params — `/?lang=jv&length=7` — and every pill in the Track bar is a real link.
+The game and its API: one Effect 4 server that renders Effect UI pages and answers `/api/*`.
+
+| Path | What it is |
+|---|---|
+| `src/entry.server.ts` | The whole server, as one Layer: the API and every page |
+| `src/entry.client.ts` | Hydrates the page in the browser |
+| `src/routes.ts`, `src/App.ts` | The typed routes, and the root that picks a page |
+| `src/pages/` | One component per page |
+| `src/game/` | The board, the keyboards, the result sheet, sharing, and the queries behind them |
+| `src/account/` | Signing in and out, and the Account menu |
+| `src/components/` | What several parts share: the logo, the Track bar, the button's look |
+| `src/styles.css` | Every keyframe of the board's motion |
+| `src/api/` | The API contract and the typed client. The browser imports these. |
+| `src/server/` | Handlers and everything else the browser must never import (ADR 0003) |
+| `migrations/` | The database, as SQL files that run in order |
+
+`#api/Api` in an import means `src/api/Api.ts`.
+
+## The page
+
+There is one page, `/`. The Track is in its URL, as `/?lang=jv&length=7`, so every pill in the Track
+bar is a link. A value that is not a language or a length falls back by itself: `?lang=jv&length=99`
+opens Javanese with 5 Tiles. A half that is the default, `en` or `5`, is left out of the links.
+
+**The server renders the shell, and the browser asks for the board.** The header, the Track bar, and
+an empty board of the right shape are in the HTML. A render carries no cookies, so it cannot know
+whose board to draw. A reload shows the last board at once, from the browser's storage: see
+[The saved board](../../docs/board-offline-cache-design.md).
+
+**The first Enter starts the Game.** Typing needs no Game. The first Guess gets `NO_GAME_TOKEN`, so
+the page starts a Game and sends the same Guess again, with the same `Idempotency-Key` (ADR 0022).
+`src/game/Guesses.ts` does this, and holds every key. A Guess that gets no answer keeps its key, so the
+next Enter cannot spend a second row (ADR 0024).
+
+**A Guess outlives its screen.** A Player who opens another Track while a Guess is out still spent
+it. `SendGuess` lets the request finish, and has the board read again if they came back.
+
+**Motion is in CSS, and `src/game/Game.ts` waits for it.** The durations are in both places. Every
+animation runs once, except the wave of a row whose Guess is out. All of it is off for a Player who
+asked for less motion.
+
+## Run it for the first time
+
+1. Start the development database: `docker compose up -d --wait db`.
+2. Fill in the blank variables in `apps/play/.env`. `.env.example` says how to make each one.
+3. Create the tables and load the 124,734 words:
+
+   ```sh
+   pnpm --filter @wordlex/play db:migrate
+   pnpm --filter @wordlex/play db:seed
+   ```
+
+4. Run `pnpm dev:play` and open http://localhost:3001/api/health.
+
+A server that lacks a variable answers every request with a 500, and its log names the variable.
+
+## The API
+
+`src/api/Api.ts` is the contract: every endpoint, what it takes, and every way it can fail.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/health` | The WordleX Day, or a 503 while the database does not answer |
+| `GET /api/daily` | How this Player stands on all twelve Tracks |
+| `GET /api/daily/:language/:length` | One board |
+| `POST /api/game` | Starts a Game or resumes it. The only thing that creates one. |
+| `POST /api/guess` | Sends a Guess |
+| `GET /api/me` | The Account, its Streak and its Badges |
+| `GET /api/me/history` | The WordleX Days this Player played |
+| `POST /api/me/badges/seen` | Marks every Badge as shown |
+| `/api/auth/*` | Signing in and out, in the shape of better-auth (ADR 0023) |
+
+A failure is `{ error: { code, message } }` on the wire. The typed client turns it into
+`{ _tag: code, message }`, so you branch on it with `Effect.catchTag("NO_GAME_TOKEN", …)`.
+`GAME_OVER` also carries the finished board, as `game`.
+
+Every write needs this app's own `Origin`, and the first two POSTs need a uuid in
+`Idempotency-Key`. With `curl`:
 
 ```sh
-cp .env.example .env
-pnpm dev            # http://localhost:3001
+curl -X POST localhost:3001/api/game -b jar -c jar \
+  -H "Origin: http://localhost:3001" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" -d '{"language":"en","length":5}'
 ```
 
-It needs `apps/api` running, and the API needs a migrated and seeded database —
-the root README has the sequence.
+To sign in locally, create a Google OAuth client of type "Web application". Its redirect URI must be
+exactly `http://localhost:3001/api/auth/callback/google`.
 
-A junk or stale URL falls back per field rather than erroring: `?lang=jv&length=99`
-keeps Javanese and drops to 5 letters.
+## The database
 
-## The board is fetched, not server-rendered
+Two connections (ADR 0006). The app uses `DATABASE_URL`, which is the pooler in production. The
+two commands below use `DIRECT_URL`, because the pooler can hand each statement to a different
+backend.
 
-The Game token is `httpOnly` and host-only to the API's origin (ADR 0022), so the
-browser never sends it to this app and this app's server has no way to know which
-Game a visitor is playing. What is server-rendered is the shell — header, Track
-bar, an empty board of the right shape — and `GET /daily/:language/:length` fills
-it in on mount. The empty board is the honest starting state anyway, so there is
-no flash of the wrong thing.
+- **`pnpm db:migrate`** runs the files in `migrations/` that this database has not run. Add
+  `--dry-run` to print them and change nothing. To add a migration, write `NNNN_name.sql` with the
+  next number, and never edit one that has run (ADR 0032).
+- **`pnpm db:seed`** loads `data/words.csv`. It never overwrites a word that a person has reviewed
+  (ADR 0018).
 
-## How a Game starts
+pg_cron installs into one database per server, the one that `docker-compose.yml` names. Migration
+`0000` needs it, so it cannot run in any other database of that server.
 
-Typing needs no Game. The first Enter sends `POST /guess`, gets a 401 because a
-Guess never creates a Game (ADR 0022), then sends `POST /game` and repeats the
-Guess **with the same `Idempotency-Key`** — a second uuid there would spend a
-second row. The start key is held per Track for the life of the visit, so two
-presses collapse into one Game rather than two (ADR 0024).
+## Tests
 
-Nothing creates a Game on arrival. A Game with no Guesses is Abandoned (ADR 0026)
-and would pollute every Answer's Solve Rate.
+The tests of the page need nothing: `pnpm exec vp test run apps/play/src/game`. The tests of the API
+need the test database:
 
-## The Answer
+```sh
+docker compose up -d --wait db-test
+pnpm exec vp test run apps/play/src/server
+```
 
-A lost Game does not print the Answer until its WordleX Day is over, even though
-the API sends it as soon as the Game ends. Everyone is on the same Daily, so a
-screenshot posted at noon would spoil it for everyone who has not played — and
-the result sheet is built to be screenshotted.
+They run the real API against a real Postgres, and empty its tables before each case. The address
+is fixed in `src/server/testing/TestServer.ts`, so no variable in your shell can point them at the
+database you develop against. A lock makes the files take turns on it.
 
-## Motion
+To play the built app in a browser, with a database of its own, use the `verify-play` skill. To sign
+in on your own development server without Google, run
+`pnpm --filter @wordlex/play db:session` and set the cookie it prints.
 
-`src/app.css` holds the board's keyframes, all gated on `motion-safe`. All of it
-is one-shot bar one: `row-waiting`, the wave the live row runs while a Guess is
-out. A request of unknown length is the one thing a fixed number of runs cannot
-describe — anything else finishes, and then a slow Guess looks like a dead one.
-It moves `opacity` and `translate` alone, runs only while a request is actually
-in flight, and falls back to a static dim under `prefers-reduced-motion`. It is
-the only exception, and the note at the top of `app.css` says why.
+## Build
 
-The Tile waiting for a letter still has a ring rather than a caret, which would
-repaint for as long as the board is open rather than for as long as a request
-is.
+`pnpm build` writes the browser files to `dist/client` and a web handler to `dist/server/index.js`.
+`pnpm start` serves both on this machine. On Vercel, `api/index.js` exports that handler as a
+function and `vercel.ts` sends it every path that is not a file.
 
-React Compiler runs here through oxc rather than Babel. If a component acts as
-if its state is stale, turn the compiler off first to rule it out.
+## Environment
 
-`routeTree.gen.ts` is generated by the Start plugin — committed, but never edited by hand.
-
-Components come from `@wordlex/ui`. Add new ones with
-`pnpm dlx shadcn@latest add <name> -c packages/ui`, not into this app.
+`.env.example` lists every variable. `pnpm dev`, `pnpm start` and the database commands read
+`.env`. A variable already set in the shell wins.

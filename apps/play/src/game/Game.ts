@@ -1,0 +1,439 @@
+import { wordlexDay } from "@wordlex/domain/day";
+import { Effect, Fiber, Layer, Option, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
+import { Board as BoardSchema, Track } from "#api/Api";
+import { buttonClass } from "#components/buttonClass";
+import { Board } from "./Board.ts";
+import { GetBoard } from "./GetBoard.ts";
+import { Guesses } from "./Guesses.ts";
+import { Keyboard } from "./Keyboard.ts";
+import { ResultSheet } from "./ResultSheet.ts";
+import { TROUBLE, TroubleReason } from "./Trouble.ts";
+
+/* How long the board's motion takes, in milliseconds. These mirror `styles.css`. */
+const STAGGER = 75;
+const TURN = 420;
+const HOP = 480;
+const SHAKE = 380;
+
+/** Long enough to read a short line, and gone before the next one. */
+const NOTE = 1600;
+
+export const GameMessage = UiSchema.TaggedEnum({
+  PressedLetter: { letter: Schema.String },
+  PressedDelete: {},
+  /** `day` is the WordleX Day at the press, which the board on screen may not belong to. */
+  PressedEnter: { day: Schema.String },
+  PressedEscape: {},
+  ClickedTryAgain: {},
+  ClickedSeeResult: {},
+  RequestedCloseResultSheet: {},
+  FailedGetBoard: {},
+  ChangedReducedMotion: { reduced: Schema.Boolean },
+  ScoredGuess: { game: BoardSchema },
+  RefusedUnknownWord: { game: BoardSchema },
+  FoundGameOver: { game: BoardSchema },
+  /** No answer came. The Guess may have landed all the same. */
+  LostGuess: {},
+  FailedGuess: { reason: TroubleReason },
+  CompletedReveal: {},
+  CompletedHop: {},
+  CompletedShake: {},
+  CompletedWaitBeforeSheet: {},
+  CompletedWaitWithNote: {},
+});
+
+/**
+ * Sends the row that was typed.
+ *
+ * It outlives this screen. A Player who opens another Track while a Guess is out still spent that
+ * Guess, so the request runs to its end, and the board is read again if they are back by then.
+ */
+export class SendGuess extends Command.Service<SendGuess>()("play/SendGuess", {
+  args: { track: Track, word: Schema.String, day: Schema.String },
+  success: GameMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const guesses = yield* Guesses;
+      const visit = yield* Effect.scope;
+      return Effect.fnUntraced(function* ({ day, track, word }) {
+        const sent = yield* Effect.forkIn(guesses.send({ ...track, day, word }), visit);
+        const readAgain = Fiber.await(sent).pipe(
+          Effect.andThen(GetBoard.invalidate(track)),
+          Effect.forkIn(visit),
+        );
+        return yield* Fiber.join(sent).pipe(
+          Effect.onInterrupt(() => readAgain),
+          Effect.map((submitted) =>
+            submitted.outcome === "scored"
+              ? GameMessage.ScoredGuess({ game: submitted.game })
+              : GameMessage.RefusedUnknownWord({ game: submitted.game }),
+          ),
+          Effect.catchTags({
+            GAME_OVER: ({ game }) => Effect.succeed(GameMessage.FoundGameOver({ game })),
+            Trouble: ({ reason }) =>
+              Effect.succeed(
+                reason === "Unreachable"
+                  ? GameMessage.LostGuess()
+                  : GameMessage.FailedGuess({ reason }),
+              ),
+          }),
+        );
+      });
+    }),
+  );
+}
+
+/**
+ * Makes the board that came back with a Guess the one that `GetBoard` holds. A read that was
+ * still out is started again, so it cannot put the board from before the Guess back.
+ *
+ * It is apart from `SendGuess` because the entries a Command declares are read again whenever it
+ * ends without a board, and this one is never read on its own (ADR 0031).
+ */
+export class KeepBoard extends Command.Service<KeepBoard>()("play/KeepBoard", {
+  args: { track: Track, game: BoardSchema },
+  invalidates: ({ track }) => [GetBoard.entry(track)],
+  writes: (_, { game, track }) => [GetBoard.set(track, game)],
+}) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
+
+/** The Player's own "Try again", and the only read that an open board makes. */
+export const ReadBoardAgain = Command.make(
+  "play/ReadBoardAgain",
+  { args: { track: Track } },
+  ({ track }) => GetBoard.invalidate(track).pipe(Effect.as(Component.noop)),
+);
+
+const wait = (name: string, done: typeof GameMessage.Type) =>
+  Command.make(name, { args: { millis: Schema.Int } }, ({ millis }) =>
+    Effect.as(Effect.sleep(millis), done),
+  );
+
+export const WaitForReveal = wait("play/WaitForReveal", GameMessage.CompletedReveal());
+export const WaitForHop = wait("play/WaitForHop", GameMessage.CompletedHop());
+export const WaitForShake = wait("play/WaitForShake", GameMessage.CompletedShake());
+export const WaitBeforeSheet = wait("play/WaitBeforeSheet", GameMessage.CompletedWaitBeforeSheet());
+
+/** A second note starts the count again instead of inheriting what is left of the first one's. */
+export const WaitWithNote = Command.make("play/WaitWithNote", { mode: "switch" }, () =>
+  Effect.as(Effect.sleep(NOTE), GameMessage.CompletedWaitWithNote()),
+);
+
+const GameDef = Html.component({
+  name: "Game",
+  props: Schema.Struct({
+    track: Track,
+    /** The sign-in dialog or the Account menu is open, and owns every key while it is. */
+    popupOpen: Schema.Boolean,
+  }),
+  model: Schema.Struct({
+    typed: Schema.String,
+    /** The Guess is with the server. */
+    pending: Schema.Boolean,
+    /** The last Guess went out and no answer came back. */
+    lost: Schema.Boolean,
+    /** The row in the middle of its turn. The keyboard has not seen it yet. */
+    revealing: Schema.NullOr(Schema.Int),
+    hopping: Schema.Boolean,
+    shaking: Schema.Boolean,
+    sheet: Schema.Boolean,
+    note: Schema.NullOr(Schema.Struct({ text: Schema.String, id: Schema.Int })),
+    /** How often the board could not be read, so that a screen reader hears each time. */
+    failures: Schema.Int,
+    reducedMotion: Schema.Boolean,
+  }),
+  message: GameMessage,
+  queries: {
+    board: {
+      query: GetBoard,
+      args: ({ props }) => props.track,
+      onChange: (result) =>
+        AsyncResult.isFailure(result) && !result.waiting ? GameMessage.FailedGetBoard() : undefined,
+    },
+  },
+});
+
+/** The last board the server sent. A read that failed behind it does not take it away. */
+const boardIn = (result: AsyncResult.AsyncResult<BoardSchema, unknown>) =>
+  Option.getOrUndefined(AsyncResult.value(result));
+
+const say = (text: string) =>
+  GameDef.update(($) =>
+    $.evolve({ note: (note) => ({ text, id: (note?.id ?? 0) + 1 }) }).run(WaitWithNote.make()),
+  );
+
+/** Says no to a word. It spends no row, so the row shakes and stays. */
+const refuse = (text: string) =>
+  GameDef.update(($) => {
+    const said = $.combine(say(text));
+    return $.model.shaking
+      ? said
+      : said.evolve({ shaking: true }).run(WaitForShake.make({ millis: SHAKE }));
+  });
+
+const keep = (game: BoardSchema) =>
+  GameDef.update(($) => $.run(KeepBoard.make({ track: $.props.track, game })));
+
+/** What a finished Game does once its last row has turned. */
+const finish = ({ status }: BoardSchema) =>
+  GameDef.update(($) => {
+    if (status === "playing") return $.model;
+    const { reducedMotion } = $.model;
+    const opened = $.run(
+      WaitBeforeSheet.make({ millis: reducedMotion ? 0 : status === "won" ? 380 : 120 }),
+    );
+    return status === "won" && !reducedMotion
+      ? opened
+          .evolve({ hopping: true })
+          .run(WaitForHop.make({ millis: ($.props.track.length - 1) * STAGGER + HOP }))
+      : opened;
+  });
+
+/** The board, when it takes a key right now. */
+const openBoard = ($: {
+  readonly model: { readonly pending: boolean; readonly revealing: number | null };
+  readonly queries: { readonly board: AsyncResult.AsyncResult<BoardSchema, unknown> };
+}) => {
+  const board = boardIn($.queries.board);
+  return board?.status === "playing" && !$.model.pending && $.model.revealing === null
+    ? board
+    : undefined;
+};
+
+const pressedEnter = GameDef.update("PressedEnter", ($, { day }) => {
+  const board = openBoard($);
+  const { track } = $.props;
+  const { typed } = $.model;
+  if (board === undefined) return $.model;
+  if (board.day !== day) return $.combine(refuse(TROUBLE.BoardExpired));
+  if (typed.length < track.length) return $.combine(refuse("Not enough Tiles."));
+  return $.evolve({ pending: true, lost: false }).run(
+    SendGuess.make({ track, word: typed, day: board.day }),
+  );
+});
+
+const emptyRow = GameDef.update(($) => $.evolve({ pending: false, typed: "" }));
+
+const scoredGuess = GameDef.update("ScoredGuess", ($, { game }) => {
+  return $.model.reducedMotion
+    ? $.combine(keep(game), emptyRow, finish(game))
+    : $.combine(keep(game), emptyRow)
+        .evolve({ revealing: game.guesses.length - 1 })
+        .run(WaitForReveal.make({ millis: ($.props.track.length - 1) * STAGGER + TURN }));
+});
+
+const showRow = GameDef.update(($) => $.evolve({ revealing: null }));
+
+const completedReveal = GameDef.update("CompletedReveal", ($) => {
+  const board = boardIn($.queries.board);
+  return board === undefined ? $.combine(showRow) : $.combine(showRow, finish(board));
+});
+
+/*
+  A focused button or link owns its own Enter. Without this, tabbing to a key on the screen and
+  pressing it would send the row as well as type the letter. The event's payload does not say what
+  has focus, so the document is asked.
+*/
+const isControlFocused = () => globalThis.document?.activeElement?.closest("a, button") != null;
+
+const view = GameDef.view((h, model) => {
+  const { track } = h.props;
+  const result = h.queries.board;
+  const board = boardIn(result);
+  const trouble =
+    board === undefined ? Option.getOrUndefined(AsyncResult.error(result)) : undefined;
+  const ready = board !== undefined;
+  const guesses = board?.guesses ?? [];
+  const over = ready && board.status !== "playing";
+
+  const problem =
+    trouble &&
+    h.div
+      .class(
+        "absolute -inset-x-3 top-1/2 grid -translate-y-1/2 justify-items-center gap-2 text-center",
+      )
+      .children(
+        // The message alone is the alert. The button beside it changes its label while it reads,
+        // and an alert around both would say everything again each time.
+        h.p
+          .key(`failure-${model.failures}`)
+          .attr("role", "alert")
+          .class("text-sm font-medium")
+          .children(TROUBLE[trouble.reason]),
+        // A Track with no words has nothing to try again. The way out is the Track bar.
+        trouble.reason === "TrackUnavailable"
+          ? h.p.class("text-sm text-muted-foreground").children("Pick another Track above.")
+          : h.button
+              .attrs({ type: "button", "aria-disabled": result.waiting ? "true" : "false" })
+              .class(buttonClass("outline", "sm"), result.waiting && "text-muted-foreground")
+              .on("click", GameMessage.ClickedTryAgain())
+              .children(result.waiting ? "Trying…" : "Try again"),
+      );
+
+  /*
+    Always two lines of room, because a Guess that did not send needs both, and the board must not
+    jump at the moment one fails. `410px` in `Board.ts` counts this strip.
+  */
+  const strip = h.p
+    .class("grid min-h-11 place-items-center gap-0.5 text-center text-sm text-muted-foreground")
+    .children(
+      model.lost
+        ? h.span
+            .attr("role", "alert")
+            .class("grid justify-items-center gap-0.5")
+            .children(
+              h.span.class("font-medium text-foreground").children("Could not send that Guess."),
+              h.span("Press Enter to try again."),
+            )
+        : over && !model.sheet
+          ? h.button
+              .attr("type", "button")
+              .class("underline underline-offset-4 hover:text-foreground")
+              .on("click", GameMessage.ClickedSeeResult())
+              .children("See result")
+          : ready && guesses.length === 0 && model.typed === "" && "Type to start.",
+    );
+
+  return h.div.class("contents").children(
+    // The sheet is outside the blurred half, so a finished board can be screenshotted without its
+    // letters, while the Track bar above stays sharp and usable.
+    h.div.class("relative flex min-h-0 flex-1 flex-col").children(
+      h.div
+        .class("flex min-h-0 flex-1 flex-col", model.sheet && "blur-[6px]")
+        .attr("inert", model.sheet ? "" : undefined)
+        .children(
+          h.main
+            .class(
+              "grid min-h-0 flex-1 [place-content:safe_center] justify-items-center gap-4 overflow-y-auto px-4 py-3",
+            )
+            .children(
+              Board(h, {
+                length: track.length,
+                guesses,
+                typed: model.typed,
+                revealing: model.revealing,
+                hopping: model.hopping,
+                shaking: model.shaking,
+                pending: model.pending,
+                over,
+                ready,
+                interrupted: trouble !== undefined,
+              }).children(problem),
+              strip,
+            ),
+          Keyboard(h, {
+            guesses: model.revealing === null ? guesses : guesses.slice(0, model.revealing),
+            ready,
+            onPress: (key) =>
+              key === "ENTER"
+                ? GameMessage.PressedEnter({ day: wordlexDay() })
+                : key === "DEL"
+                  ? GameMessage.PressedDelete()
+                  : GameMessage.PressedLetter({ letter: key }),
+          }),
+        ),
+      model.sheet &&
+        h.div
+          .attr("aria-hidden", "true")
+          .class("motion-safe:animate-scrim-in absolute inset-0 bg-background/45"),
+    ),
+    model.sheet &&
+      board !== undefined &&
+      ResultSheet(h, {
+        props: { board, track },
+        onEmit: { RequestedClose: () => GameMessage.RequestedCloseResultSheet() },
+      }),
+    // Above the sheet, so a note is never buried. Presses fall through it only then: one aimed at
+    // a button of the sheet would land here and count as a press outside it.
+    model.note !== null &&
+      h.output
+        .key(`note-${model.note.id}`)
+        .class(
+          "motion-safe:animate-toast-in fixed inset-x-0 bottom-2 z-30 mx-auto w-max max-w-[92vw] rounded-lg bg-foreground px-3.5 py-2 text-center text-[13px] font-medium text-background shadow-[0_8px_24px_-12px_rgb(0_0_0/0.5)]",
+          model.sheet && "pointer-events-none",
+        )
+        .children(model.note.text),
+  );
+});
+
+/**
+ * One Track's Game, from the first letter to the result sheet. Give it the Track as its key, so
+ * that another Track is a new screen.
+ *
+ * The board is always the server's, and `GetBoard` holds it. The Model holds only what the server
+ * does not know: what is typed, which row is turning, whether the sheet is up.
+ */
+export const Game = GameDef.make({
+  init: () => ({
+    typed: "",
+    pending: false,
+    lost: false,
+    revealing: null,
+    hopping: false,
+    shaking: false,
+    sheet: false,
+    note: null,
+    failures: 0,
+    reducedMotion: false,
+  }),
+  update: {
+    PressedLetter: ($, { letter }) =>
+      openBoard($) !== undefined && $.model.typed.length < $.props.track.length
+        ? $.evolve({ typed: (typed) => typed + letter, lost: false })
+        : $.model,
+    PressedDelete: ($) =>
+      openBoard($) === undefined
+        ? $.model
+        : $.evolve({ typed: (typed) => typed.slice(0, -1), lost: false }),
+    PressedEnter: pressedEnter,
+    PressedEscape: ($) => $.evolve({ sheet: false }),
+    // The button stays enabled while it reads: a disabled one would lose focus in mid-press.
+    ClickedTryAgain: ($) =>
+      $.queries.board.waiting ? $.model : $.run(ReadBoardAgain.make({ track: $.props.track })),
+    ClickedSeeResult: ($) => $.evolve({ sheet: true }),
+    RequestedCloseResultSheet: ($) => $.evolve({ sheet: false }),
+    FailedGetBoard: ($) => $.evolve({ failures: (failures) => failures + 1 }),
+    ChangedReducedMotion: ($, { reduced }) => $.evolve({ reducedMotion: reduced }),
+    ScoredGuess: scoredGuess,
+    // Our Dictionary is missing a word, and the API has written it down (ADR 0009).
+    RefusedUnknownWord: ($, { game }) =>
+      $.combine(keep(game), refuse("Not in our Dictionary yet. Noted.")).evolve({ pending: false }),
+    FoundGameOver: ($, { game }) => $.combine(keep(game), emptyRow).evolve({ sheet: true }),
+    LostGuess: ($) => $.evolve({ pending: false, lost: true }),
+    FailedGuess: ($, { reason }) => $.combine(say(TROUBLE[reason])).evolve({ pending: false }),
+    CompletedReveal: completedReveal,
+    CompletedHop: ($) => $.evolve({ hopping: false }),
+    CompletedShake: ($) => $.evolve({ shaking: false }),
+    CompletedWaitBeforeSheet: ($) => $.evolve({ sheet: true }),
+    CompletedWaitWithNote: ($) => $.evolve({ note: null }),
+  },
+  subscriptions: ({ props }) => [
+    HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reduced) =>
+      GameMessage.ChangedReducedMotion({ reduced }),
+    ),
+    HtmlSubscription.onDocument("keydown", ({ alt, ctrl, defaultPrevented, key, meta }) => {
+      if (props.popupOpen || defaultPrevented || alt || ctrl || meta) return undefined;
+      if (key === "Escape") return GameMessage.PressedEscape();
+      if (key === "Backspace") return GameMessage.PressedDelete();
+      if (key === "Enter" && !isControlFocused()) {
+        return GameMessage.PressedEnter({ day: wordlexDay() });
+      }
+      return /^[a-z]$/i.test(key)
+        ? GameMessage.PressedLetter({ letter: key.toUpperCase() })
+        : undefined;
+    }),
+  ],
+  view,
+});
+
+/** What a Game runs. The root provides it, because a Guess outlives the screen it was sent from. */
+export const GameLayer = Layer.mergeAll(
+  GetBoard.layer,
+  KeepBoard.layer,
+  SendGuess.layer.pipe(Layer.provide(Guesses.layer)),
+);

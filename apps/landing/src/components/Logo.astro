@@ -1,0 +1,31 @@
+---
+import Mark from "@wordlex/ui/assets/logo.svg";
+
+interface Props {
+  /** Edge of the mark in px. The wordmark and the gap follow from it. */
+  size: number;
+  /** One colour, `currentColor`, instead of the four language hues. Use below 16px. */
+  mono?: boolean;
+}
+
+const { size, mono = false } = Astro.props;
+---
+
+<span class="inline-flex items-center" style={{ gap: `${size * 0.33}px` }}>
+  <Mark
+    width={size}
+    height={size}
+    aria-hidden="true"
+    class:list={[
+      "shrink-0",
+      mono &&
+        "[--lang-en:currentColor] [--lang-id:currentColor] [--lang-jv:currentColor] [--lang-su:currentColor]",
+    ]}
+  />
+  <span
+    class="font-bold tracking-[-0.045em] whitespace-nowrap"
+    style={{ fontSize: `${size * 0.78}px` }}
+  >
+    WORDLEX
+  </span>
+</span>

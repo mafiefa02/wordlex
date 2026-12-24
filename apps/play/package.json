@@ -3,30 +3,33 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
   "scripts": {
-    "dev": "vite dev --port 3001",
-    "build": "vite build",
-    "check-types": "tsc --noEmit"
+    "dev": "vp dev",
+    "build": "vp build",
+    "start": "NODE_ENV=production node --env-file-if-exists=.env scripts/start.ts",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed-words.ts",
+    "db:session": "node --env-file-if-exists=.env scripts/dev-session.ts"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@tanstack/react-query": "^5.102.8",
-    "@tanstack/react-router": "^1.170.32",
-    "@tanstack/react-start": "^1.168.49",
+    "@effect/sql-pg": "4.2.2",
     "@wordlex/domain": "workspace:*",
     "@wordlex/ui": "workspace:*",
-    "arktype": "^2.2.3",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "tailwindcss": "^4.3.3"
+    "better-auth": "1.7.1",
+    "effect": "catalog:",
+    "kysely": "0.29.10"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "@vitejs/plugin-react": "^6.0.1",
-    "nitro": "3.0.260610-beta",
-    "oxc-transform-react": "^0.147.0",
-    "typescript": "^6.0.3",
-    "vite": "^8.2.2"
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@vercel/config": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   }
 }
