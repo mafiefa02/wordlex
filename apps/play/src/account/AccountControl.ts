@@ -7,6 +7,7 @@ import { Avatar, Dialog, Popover } from "effect/ui/kit";
 import type { Profile } from "#api/Api";
 import { ApiClient } from "#api/ApiClient";
 import { buttonClass } from "#components/buttonClass";
+import { icon } from "#components/icons";
 import { BoardSnapshots } from "#game/BoardSnapshots";
 import { SITE_URL } from "#site";
 import { GetAccount } from "./GetAccount.ts";
@@ -103,11 +104,11 @@ const popupEvents = {
 const openedBy = ({ clickCount }: Html.ClickPayload) =>
   AccountControlMessage.ClickedTrigger({ byKeyboard: clickCount === 0 });
 
-/** Google requires its own mark on the button that starts a Google sign-in. */
+/** Google requires its own mark on the button that starts a sign-in, in its colours on white. */
 const GoogleMark = (h: H) =>
   h.svg
     .attrs({ viewBox: "0 0 48 48", "aria-hidden": "true" })
-    .class("size-4")
+    .class("size-3.5")
     .children(
       h.path.attrs({
         fill: "#4285F4",
@@ -141,78 +142,52 @@ const signInDialog = AccountControlDef.fragment((h, model: typeof AccountControl
     view: (dialog) =>
       h.div.class("contents").children(
         dialog
-          .trigger(h.button.attr("type", "button").class(buttonClass("outline-on-dark")))
+          .trigger(h.button.attr("type", "button").class(buttonClass("neutral")))
           .on("click", openedBy)
           .children("Sign in"),
         dialog.portal(h.div)?.children(
-          dialog.backdrop(
-            h.div.class(
-              "fixed inset-0 isolate z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs data-closed:animate-fade-out data-open:animate-fade-in",
-            ),
-          ),
+          dialog.backdrop(h.div.class("fade fixed inset-0 isolate z-50 bg-background/45")),
           dialog
             .popup(
               h.div.class(
-                "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none data-closed:animate-popup-out data-open:animate-popup-in sm:max-w-90",
+                "dialog fixed top-1/2 left-1/2 z-50 grid w-[min(360px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 gap-3 rounded-2xl bg-popover p-5 text-popover-foreground shadow-overlay outline-none",
               ),
             )
             .children(
-              h.div
-                .class("flex flex-col gap-5")
+              dialog.title(h.h2).class("pr-8 text-xl").children("Sign in to WordleX"),
+              dialog
+                .description(h.p)
+                .class("text-base text-muted-foreground")
+                .children("Keep your streak and badges. Today’s games come with you."),
+              h.button
+                .attr("type", "button")
+                .class(buttonClass("primary", "lg"), "mt-1 w-full")
+                .disabled(model.signingIn)
+                .on("click", AccountControlMessage.ClickedContinueWithGoogle())
                 .children(
-                  h.div
-                    .class("flex flex-col gap-2")
-                    .children(
-                      dialog
-                        .title(h.h2)
-                        .class("font-heading text-2xl font-semibold tracking-[-0.02em]")
-                        .children("Sign in to WordleX"),
-                      dialog
-                        .description(h.p)
-                        .class("text-sm text-muted-foreground")
-                        .children(
-                          "An Account is what makes a history last beyond the day — Streaks and Badges, kept. Today’s Games come with you.",
-                        ),
-                    ),
-                  h.button
-                    .attr("type", "button")
-                    .class(buttonClass("default", "lg"), "w-full")
-                    .disabled(model.signingIn)
-                    .on("click", AccountControlMessage.ClickedContinueWithGoogle())
-                    .children(GoogleMark(h), "Continue with Google"),
-                  model.signInFailed &&
-                    h.p
-                      .attr("role", "alert")
-                      .class("text-sm text-destructive")
-                      .children("That did not go through. Try again in a moment."),
-                  h.p
-                    .class("text-xs text-muted-foreground")
-                    .children(
-                      "By signing in you agree to the ",
-                      legalLink(h, "tos", "terms"),
-                      " and the ",
-                      legalLink(h, "privacy", "privacy policy"),
-                      ".",
-                    ),
+                  h.span
+                    .class("grid size-5 place-items-center rounded-[5px] bg-primary-foreground")
+                    .children(GoogleMark(h)),
+                  "Continue with Google",
+                ),
+              model.signInFailed &&
+                h.p
+                  .attr("role", "alert")
+                  .class("text-destructive")
+                  .children("That did not go through. Try again in a moment."),
+              h.p
+                .class("text-xs text-muted-foreground")
+                .children(
+                  "By signing in you agree to the ",
+                  legalLink(h, "tos", "terms"),
+                  " and the ",
+                  legalLink(h, "privacy", "privacy policy"),
+                  ".",
                 ),
               dialog
-                .close(h.button.attr("type", "button"))
-                .class(buttonClass("ghost", "icon-sm"), "absolute top-2 right-2")
-                .children(
-                  h.svg
-                    .attrs({
-                      viewBox: "0 0 24 24",
-                      fill: "none",
-                      stroke: "currentColor",
-                      "stroke-width": "2",
-                      "stroke-linecap": "round",
-                      "stroke-linejoin": "round",
-                      "aria-hidden": "true",
-                    })
-                    .class("size-4")
-                    .children(h.path.attr("d", "M18 6 6 18"), h.path.attr("d", "m6 6 12 12")),
-                  h.span.class("sr-only").children("Close"),
-                ),
+                .close(h.button.attrs({ type: "button", "aria-label": "Close" }))
+                .class(buttonClass("ghost", "icon"), "absolute top-3 right-3")
+                .children(icon(h, "x", "size-4 stroke-[1.5]")),
             ),
         ),
       ),
@@ -224,8 +199,9 @@ const accountMenu = AccountControlDef.fragment(
     Popover(h, {
       props: {
         open: h.props.open,
+        // At the foot of the sidebar there is no room below, so there it opens upwards.
         align: "end",
-        sideOffset: 4,
+        sideOffset: 6,
         finalFocus: model.openedByKeyboard,
       },
       onEmit: popupEvents,
@@ -233,7 +209,10 @@ const accountMenu = AccountControlDef.fragment(
         h.div.class("contents").children(
           popover
             .trigger({ element: h.button.attr("type", "button") })
-            .class("rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50")
+            .attr("aria-label", `${account.name}, your account`)
+            .class(
+              "press hit flex cursor-pointer items-center gap-2 rounded-full sidebar:w-full sidebar:rounded-md",
+            )
             .on("click", openedBy)
             .children(
               Avatar(h, {
@@ -241,22 +220,16 @@ const accountMenu = AccountControlDef.fragment(
                 view: (avatar) =>
                   avatar
                     .root(h.span)
-                    .class(
-                      "relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken dark:after:mix-blend-lighten",
-                    )
+                    .class("size-8 shrink-0 overflow-hidden rounded-full bg-accent sidebar:size-7")
                     .children(
-                      avatar
-                        .image(h.img.attr("alt", ""))
-                        ?.class("aspect-square size-full rounded-full object-cover"),
+                      avatar.image(h.img.attr("alt", ""))?.class("size-full object-cover"),
                       avatar
                         .fallback(h.span)
-                        ?.class(
-                          "flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground",
-                        )
+                        ?.class("grid size-full place-items-center text-xs font-semibold")
                         .children(account.name.trim().charAt(0).toUpperCase()),
                     ),
               }),
-              h.span.class("sr-only").children("Your Account"),
+              h.span.class("hidden truncate sidebar:block").children(account.name),
             ),
           popover
             .portal(h.div)
@@ -267,21 +240,23 @@ const accountMenu = AccountControlDef.fragment(
                   popover
                     .popup(
                       h.div.class(
-                        "z-50 flex w-56 origin-(--transform-origin) flex-col gap-2.5 rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden [--popup-shift:-0.5rem] data-closed:animate-popup-out data-open:animate-popup-in",
+                        "pop w-56 rounded-xl sidebar:w-(--anchor-width) bg-popover p-1 text-popover-foreground shadow-raised outline-hidden",
                       ),
                     )
                     .children(
                       h.div
                         .class("px-2 py-1.5")
                         .children(
-                          h.p.class("truncate text-sm font-medium").children(account.name),
+                          h.p.class("truncate font-medium").children(account.name),
                           h.p
                             .class("truncate text-xs text-muted-foreground")
                             .children(account.email),
                         ),
                       h.button
                         .attr("type", "button")
-                        .class(buttonClass("ghost", "sm"), "w-full justify-start")
+                        .class(
+                          "flex h-control-item w-full cursor-pointer items-center rounded-md px-2 text-control hover:bg-accent",
+                        )
                         .on("click", AccountControlMessage.ClickedSignOut())
                         .children("Sign out"),
                     ),

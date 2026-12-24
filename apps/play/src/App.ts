@@ -5,6 +5,7 @@ import { ApiClient } from "#api/ApiClient";
 import { GameLayer } from "#game/Game";
 import { HomePage } from "#pages/HomePage";
 import { AppRoute } from "#routes";
+import { GetToday } from "#today/GetToday";
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -32,5 +33,5 @@ const AppNoDeps = Html.component({
 });
 
 export const App = AppNoDeps.pipe(
-  Component.provide(GameLayer.pipe(Layer.provide(ApiClient.layer))),
+  Component.provide(Layer.merge(GameLayer, GetToday.layer).pipe(Layer.provide(ApiClient.layer))),
 );

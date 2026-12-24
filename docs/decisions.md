@@ -256,19 +256,19 @@ The profile page gets one thin calendar per language, stacked. Small spaces get 
 calendar shaded by total Games. Do not use hue for the language: it hides mixed days and
 fails for colour-blind readers. The graphs are not built yet.
 
-### 0016: Two sets of tokens for now, and one set of Marks
+### 0016: One design system, and no colour for a language
 
-The landing site is on `@afiefabd/design`. `apps/play` stays on the older tokens in
-`packages/ui` until its own redesign. Both apps share the Marks in `packages/ui`, so a Tile has the
-same colours on the home page and on the board. `packages/ui` is CSS and plain files, because Astro
-and Effect UI have no component format in common.
+Both apps are on `@afiefabd/design`, set up once in `packages/ui`. That package is CSS and plain
+files, because Astro and Effect UI have no component format in common. It adds only what the design
+system lacks: the three Marks, and `--key` for an unused key of the on-screen keyboard.
 
 The three Marks differ in lightness as well as hue, so they survive greyscale. Keep that, and a
 4.5:1 contrast, when you change them.
 
-On the landing site, languages are told apart by name, written in Tiles, and never by colour. Hues
-run out as languages are added, and one of the four equalled the `present` Mark. `apps/play` still
-uses the four language colours until its redesign.
+Languages are told apart by name, written in Tiles, and never by colour. Hues run out as languages
+are added, and one of the four we had equalled the `present` Mark. Green and amber only ever mean a
+Mark, so a finished Game in the list of Tracks is a check or a cross on a grey cell. The logo has one
+colour for the same reason.
 
 ### 0028: A share never carries the Answer
 
@@ -289,10 +289,14 @@ the query. The Command that sends the Guess must not declare the query. Effect U
 every query that a Command declares when it ends without a value for it, and a lost Guess ends
 that way.
 
+`GetToday` holds how the Player stands on every Track. `KeepBoard` writes the same Guess into it, so
+the list of Tracks is right without a second request. Unlike a board it may refetch on its own,
+because nothing in the list is mid-animation.
+
 The last board is saved in the browser as a start for the next visit, never as the truth.
 [The saved board](board-offline-cache-design.md) says how.
 
 `layerHttp` builds a page's services once and shares them between requests. So no page may render
-anything that belongs to one Player. The board and the Account set `server: false`, and the browser
-asks for them. To render one Player's data on the server, provide the services per request with
-`HtmlServer.renderToHtml` instead.
+anything that belongs to one Player. The board, the list of Tracks and the Account set
+`server: false`, and the browser asks for them. To render one Player's data on the server, provide
+the services per request with `HtmlServer.renderToHtml` instead.

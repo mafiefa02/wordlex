@@ -22,8 +22,8 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
 };
 
 /**
- * The landing page shows these one letter per Tile, in a single row. Ten letters is the most that
- * stays readable on a 320px phone.
+ * Both apps show these one letter per Tile, in a single row. Ten letters is the most that fits a
+ * 320px phone.
  */
 export const SHORT_NAMES: Record<Language, string> = {
   en: "English",
@@ -31,6 +31,10 @@ export const SHORT_NAMES: Record<Language, string> = {
   su: "Sunda",
   jv: "Jawa",
 };
+
+/** A Track as a Player reads it: `Basa Sunda, 7 letters`. */
+export const trackLabel = ({ language, length }: Track) =>
+  `${LANGUAGE_NAMES[language]}, ${length} letters`;
 
 /** How many Guesses a Game grants. One more than the word is long. */
 export function guessBudget(length: Length): number {

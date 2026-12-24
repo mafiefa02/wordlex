@@ -20,7 +20,7 @@ const id = `${name}-menu`;
   role="radiogroup"
   aria-labelledby={`${id}-label`}
   class:list={[
-    "menu shadow-raised m-auto max-h-[304px] overflow-y-auto overscroll-contain rounded-xl bg-popover p-1 text-popover-foreground",
+    "menu m-auto max-h-[304px] overflow-y-auto overscroll-contain rounded-xl bg-popover p-1 text-popover-foreground shadow-raised",
     options.some(({ letter }) => letter) ? "min-w-58" : "min-w-32",
   ]}
   style={{ positionAnchor: `--${id}` }}
@@ -30,7 +30,7 @@ const id = `${name}-menu`;
     {label}
   </p>
   {options.map((option) => (
-    <label class="group h-control-row text-control relative flex items-center gap-2.5 rounded-md px-2 font-medium hover:bg-accent">
+    <label class="group relative flex h-control-row items-center gap-2.5 rounded-md px-2 text-control font-medium hover:bg-accent">
       {/* The radio is see-through and covers its row, so it takes the click and shows the focus ring. */}
       <input
         type="radio"

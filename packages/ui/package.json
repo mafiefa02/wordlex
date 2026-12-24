@@ -5,13 +5,13 @@
   "type": "module",
   "exports": {
     "./globals.css": "./src/styles/globals.css",
-    "./marks.css": "./src/styles/marks.css",
     "./theme": "./src/theme.ts",
     "./assets/*": "./assets/*"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
-    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@afiefabd/design": "^0.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "tailwindcss": "catalog:"
   }
 }

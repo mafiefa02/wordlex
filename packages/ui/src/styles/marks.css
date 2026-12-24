@@ -1,9 +1,5 @@
-/*
-  The colours of the three Marks, on their own so that both apps share one copy whatever the rest
-  of their palette is (ADR 0016). They follow `data-theme`, like globals.css.
-*/
+/* One pair per Mark. Never say green/amber/grey — those are the presentation. */
 @theme inline {
-  /* One pair per Mark. Never say green/amber/grey — those are the presentation. */
   --color-exact: var(--exact);
   --color-exact-foreground: var(--exact-foreground);
   --color-present: var(--present);
@@ -21,20 +17,7 @@
   --absent-foreground: #4a554f;
 }
 
-/* Dark Marks, copy 1 of 2 — keep in step with the [data-theme="dark"] block. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --exact: #47c79c;
-    --exact-foreground: #131614;
-    --present: #c08a20;
-    --present-foreground: #131614;
-    --absent: #2f3633;
-    --absent-foreground: #a3aca7;
-  }
-}
-
-/* Dark Marks, copy 2 of 2 — keep in step with the prefers-color-scheme block. */
-:root[data-theme="dark"] {
+.dark {
   --exact: #47c79c;
   --exact-foreground: #131614;
   --present: #c08a20;

@@ -42,8 +42,8 @@ a default to reach for at zero traffic.
 **Reading the Candidate queue.** ADR 0009 records Unknown Words from day one. Reading them can wait for an admin UI; the data accumulates either way, and nothing is lost by looking late.
 
 **Showing an Account what it has earned.** Signing in now lives in `apps/play` and nowhere
-else — the header reads `GET /me` for a name and an avatar, and that is all it reads. The rest
-of what the API already answers is still uncalled: `GET /me/history` has no contribution graph
+else — the page reads `GET /me` for a name and an avatar, and that is all it takes from there. The
+rest of what `/me` already answers is still uncalled: `GET /me/history` has no contribution graph
 to draw (ADR 0014), `POST /me/badges/seen` has no Badge toast to dismiss, and the Streak and
 Badges `GET /me` returns are thrown away. There is no profile screen for any of it to live on.
 

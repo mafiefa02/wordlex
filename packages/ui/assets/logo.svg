@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" overflow="visible">
-  <!-- Inline this file so the fills follow the theme. For an <img> or a favicon, use icon.svg. -->
-  <rect fill="var(--lang-en)" width="45.6" height="45.6" rx="8.7" transform="rotate(45 22.8 22.8)"/>
-  <rect fill="var(--lang-id)" x="54.4" width="45.6" height="45.6" rx="8.7" transform="rotate(45 77.2 22.8)"/>
-  <rect fill="var(--lang-su)" y="54.4" width="45.6" height="45.6" rx="8.7" transform="rotate(45 22.8 77.2)"/>
-  <rect fill="var(--lang-jv)" x="54.4" y="54.4" width="45.6" height="45.6" rx="8.7" transform="rotate(45 77.2 77.2)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor" overflow="visible">
+  <rect width="45.6" height="45.6" rx="8.7" transform="rotate(45 22.8 22.8)"/>
+  <rect x="54.4" width="45.6" height="45.6" rx="8.7" transform="rotate(45 77.2 22.8)"/>
+  <rect y="54.4" width="45.6" height="45.6" rx="8.7" transform="rotate(45 22.8 77.2)"/>
+  <rect x="54.4" y="54.4" width="45.6" height="45.6" rx="8.7" transform="rotate(45 77.2 77.2)"/>
 </svg>

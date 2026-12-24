@@ -1,4 +1,4 @@
-import { LANGUAGES, LENGTHS } from "@wordlex/domain/track";
+import { LANGUAGES, LENGTHS, type Track } from "@wordlex/domain/track";
 import { Effect, Schema } from "effect";
 import { Route } from "effect/ui";
 
@@ -17,3 +17,6 @@ export const AppRoute = Route.union({
   }),
   NotFound: Route.make("/*"),
 });
+
+export const trackHref = ({ language, length }: Track) =>
+  AppRoute.Home.href({ search: { lang: language, length } });

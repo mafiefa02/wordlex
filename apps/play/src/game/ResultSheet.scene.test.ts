@@ -1,3 +1,4 @@
+import type { Track } from "@wordlex/domain/track";
 import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Component } from "effect/ui";
@@ -31,8 +32,8 @@ const won: Board = { ...lost, status: "won", guesses: [guess], answer: "manuk" }
 const card = new File(["png"], "wordlex-su-5-2026-12-04.png", { type: "image/png" });
 const button = (name: string) => HtmlLocator.role("button", { name });
 
-const open = Effect.fnUntraced(function* (board: Board) {
-  const scene = yield* HtmlScene.make(ResultSheetNoDeps, { board, track });
+const open = Effect.fnUntraced(function* (board: Board, next: Track | null = null) {
+  const scene = yield* HtmlScene.make(ResultSheetNoDeps, { board, track, next });
   return scene.expectMount(WatchOutsidePress());
 });
 
@@ -43,7 +44,7 @@ describe("ResultSheet", () => {
       scene
         .loaded("card", card)
         .expect(HtmlLocator.role("heading"))
-        .toHaveText("Out of Guesses.")
+        .toHaveText("Out of guesses")
         .expect(Locator.text("manéh"))
         .toBeAbsent()
         .subscription('EndOfDay:"2026-12-04"', ResultSheetMessage.EndedDay())
@@ -58,7 +59,7 @@ describe("ResultSheet", () => {
       scene
         .loaded("card", card)
         .expect(HtmlLocator.role("heading"))
-        .toHaveText("Solved in 1.")
+        .toHaveText("Solved in 1")
         .expect(Locator.attr("data-mark"))
         .toHaveCount(5);
     }),
@@ -77,6 +78,22 @@ describe("ResultSheet", () => {
 
       const undrawn = yield* open(won);
       undrawn.loadFailed("card", "Undrawable").expect(button("Could not draw it")).toBeDisabled();
+    }),
+  );
+
+  it.effect("leads to the next Track, or to sharing when there is none", () =>
+    Effect.gen(function* () {
+      const link = HtmlLocator.role("link", { name: /^Next/ });
+      const scene = yield* open(won, { language: "su", length: 6 });
+      scene
+        .loaded("card", card)
+        .expect(link)
+        .toHaveText("Next: Sunda, 6 letters")
+        .expect(link)
+        .toHaveAttribute("href", "/?lang=su&length=6");
+
+      const last = yield* open(won);
+      last.loaded("card", card).expect(link).toBeAbsent();
     }),
   );
 

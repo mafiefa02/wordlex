@@ -1,6 +1,6 @@
 ---
 name: verify-play
-description: Drive the real play app (apps/play, the WordleX game) in a browser, on its production build and a database of its own. Use to prove that a change to the board, the keyboards, the result sheet, sign-in, sharing or the saved board works for a Player, or to take screenshots of a Game.
+description: Drive the real play app (apps/play, the WordleX game) in a browser, on its production build and a database of its own. Use to prove that a change to the board, the keyboards, the list of Tracks, the result sheet, sign-in, sharing or the saved board works for a Player, or to take screenshots of a Game.
 ---
 
 # Verify the play app
@@ -62,7 +62,7 @@ Use the T3 Code browser tools (`preview_open`, `preview_evaluate`, `preview_act`
 - Capture the press and the state after it, not only the last screen.
 - `play.read()` is evidence of text and focus. Take a screenshot for anything visual, and call
   `play.still()` before it.
-- Look at desktop and phone width, and at both themes. The theme is the `wordlex-theme` cookie.
+- Look at desktop and phone width, and at both themes. The layout changes at 900px. The theme is the `wordlex-theme` cookie.
 - Google cannot be reached, so a session comes from `stack.ts session`. Say so when you report.
 - Put files in a folder outside the repo. `down` does not touch them.
 

@@ -3,8 +3,10 @@ import { Effect, Fiber, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { Board as BoardSchema, Track } from "#api/Api";
+import { Board as BoardSchema, Today, Track } from "#api/Api";
 import { buttonClass } from "#components/buttonClass";
+import { GetToday } from "#today/GetToday";
+import { withBoard } from "#today/standing";
 import { Board } from "./Board.ts";
 import { GetBoard } from "./GetBoard.ts";
 import { Guesses } from "./Guesses.ts";
@@ -45,11 +47,17 @@ export const GameMessage = UiSchema.TaggedEnum({
   CompletedWaitWithNote: {},
 });
 
+export const GameEvents = UiSchema.TaggedEnum({
+  /** A scored row began to turn, or has turned. Until it has, the page must not give the end away. */
+  ToggledTurning: { turning: Schema.Boolean },
+});
+
 /**
  * Sends the row that was typed.
  *
  * It outlives this screen. A Player who opens another Track while a Guess is out still spent that
- * Guess, so the request runs to its end, and the board is read again if they are back by then.
+ * Guess, so the request runs to its end. Then what it changed is read again: the list of Tracks,
+ * and the board if they are back by then.
  */
 export class SendGuess extends Command.Service<SendGuess>()("play/SendGuess", {
   args: { track: Track, word: Schema.String, day: Schema.String },
@@ -63,6 +71,7 @@ export class SendGuess extends Command.Service<SendGuess>()("play/SendGuess", {
         const sent = yield* Effect.forkIn(guesses.send({ ...track, day, word }), visit);
         const readAgain = Fiber.await(sent).pipe(
           Effect.andThen(GetBoard.invalidate(track)),
+          Effect.andThen(GetToday.invalidate()),
           Effect.forkIn(visit),
         );
         return yield* Fiber.join(sent).pipe(
@@ -88,18 +97,31 @@ export class SendGuess extends Command.Service<SendGuess>()("play/SendGuess", {
 }
 
 /**
- * Makes the board that came back with a Guess the one that `GetBoard` holds. A read that was
- * still out is started again, so it cannot put the board from before the Guess back.
+ * Makes the board that came back with a Guess the one that `GetBoard` holds, and puts its Track
+ * right in `GetToday`. A read that was still out is started again, so it cannot put the state from
+ * before the Guess back. `GetToday` is also read again when it has no answer of that WordleX Day.
  *
  * It is apart from `SendGuess` because the entries a Command declares are read again whenever it
  * ends without a board, and this one is never read on its own (ADR 0031).
  */
 export class KeepBoard extends Command.Service<KeepBoard>()("play/KeepBoard", {
   args: { track: Track, game: BoardSchema },
-  invalidates: ({ track }) => [GetBoard.entry(track)],
-  writes: (_, { game, track }) => [GetBoard.set(track, game)],
+  success: Schema.NullOr(Today),
+  invalidates: ({ track }) => [GetBoard.entry(track), GetToday.entry({})],
+  writes: (today, { game, track }) => [
+    GetBoard.set(track, game),
+    ...(today === null ? [] : [GetToday.set({}, today)]),
+  ],
 }) {
-  static readonly layer = this.toLayer(() => Effect.void);
+  static readonly layer = this.toLayer(({ game, track }) =>
+    Effect.map(GetToday.peek({}), (result) =>
+      AsyncResult.value(result).pipe(
+        Option.filter(({ day }) => day === game.day),
+        Option.map((today) => withBoard(today, track, game)),
+        Option.getOrNull,
+      ),
+    ),
+  );
 }
 
 /** The Player's own "Try again", and the only read that an open board makes. */
@@ -139,7 +161,9 @@ const GameDef = Html.component({
   name: "Game",
   props: Schema.Struct({
     track: Track,
-    /** The sign-in dialog or the Account menu is open, and owns every key while it is. */
+    /** The Track that the result offers, or null when none is left or nobody knows. */
+    next: Schema.NullOr(Track),
+    /** A popup of the page is open, and owns every key while it is. */
     popupOpen: Schema.Boolean,
   }),
   model: Schema.Struct({
@@ -154,6 +178,7 @@ const GameDef = Html.component({
     reducedMotion: Schema.Boolean,
   }),
   message: GameMessage,
+  events: GameEvents,
   queries: {
     board: {
       query: GetBoard,
@@ -173,6 +198,12 @@ const say = (text: string) =>
     $.evolve({ note: (note) => ({ text, id: (note?.id ?? 0) + 1 }) }).run(WaitWithNote.make()),
   );
 
+/** A note stands under the board, which the sheet covers. One that came meanwhile is said now. */
+const closedSheet = GameDef.update(($) => {
+  const closed = $.evolve({ sheet: false });
+  return $.model.sheet && $.model.note !== null ? closed.run(WaitWithNote.make()) : closed;
+});
+
 /** Says no to a word. It spends no row, so the row shakes and stays. */
 const refuse = (text: string) =>
   GameDef.update(($) => {
@@ -183,7 +214,9 @@ const refuse = (text: string) =>
   });
 
 const keep = (game: BoardSchema) =>
-  GameDef.update(($) => $.run(KeepBoard.make({ track: $.props.track, game })));
+  GameDef.update(($) =>
+    $.run(Command.map(KeepBoard.make({ track: $.props.track, game }), () => Component.noop)),
+  );
 
 /** What a finished Game does once its last row has turned. */
 const finish = ({ status }: BoardSchema) =>
@@ -217,8 +250,11 @@ const pressedEnter = GameDef.update("PressedEnter", ($, { day }) => {
   const { typed } = $.model;
   if (board === undefined) return $.model;
   if (board.day !== day) return $.combine(refuse(TROUBLE.BoardExpired));
-  if (typed.length < track.length) return $.combine(refuse("Not enough Tiles."));
-  return $.evolve({ row: Row.Sent() }).run(SendGuess.make({ track, word: typed, day: board.day }));
+  if (typed.length < track.length) return $.combine(refuse("Not enough letters."));
+  // A refusal of the last word would read as one of this.
+  return $.evolve({ row: Row.Sent(), note: null }).run(
+    SendGuess.make({ track, word: typed, day: board.day }),
+  );
 });
 
 const emptyRow = GameDef.update(($) => $.evolve({ row: Row.Typing(), typed: "" }));
@@ -228,14 +264,17 @@ const scoredGuess = GameDef.update("ScoredGuess", ($, { game }) => {
     ? $.combine(keep(game), emptyRow, finish(game))
     : $.combine(keep(game), emptyRow)
         .evolve({ row: Row.Turning({ index: game.guesses.length - 1 }) })
-        .run(WaitForReveal.make({ millis: ($.props.track.length - 1) * STAGGER + TURN }));
+        .run(WaitForReveal.make({ millis: ($.props.track.length - 1) * STAGGER + TURN }))
+        .emit(GameEvents.ToggledTurning({ turning: true }));
 });
 
 const showRow = GameDef.update(($) => $.evolve({ row: Row.Typing() }));
 
 const completedReveal = GameDef.update("CompletedReveal", ($) => {
   const board = boardIn($.queries.board);
-  return board === undefined ? $.combine(showRow) : $.combine(showRow, finish(board));
+  return (board === undefined ? $.combine(showRow) : $.combine(showRow, finish(board))).emit(
+    GameEvents.ToggledTurning({ turning: false }),
+  );
 });
 
 /*
@@ -246,7 +285,7 @@ const completedReveal = GameDef.update("CompletedReveal", ($) => {
 const isControlFocused = () => globalThis.document?.activeElement?.closest("a, button") != null;
 
 const view = GameDef.view((h, model) => {
-  const { track } = h.props;
+  const { next, track } = h.props;
   const result = h.queries.board;
   const board = boardIn(result);
   const trouble =
@@ -260,7 +299,7 @@ const view = GameDef.view((h, model) => {
     trouble &&
     h.div
       .class(
-        "absolute -inset-x-3 top-1/2 grid -translate-y-1/2 justify-items-center gap-2 text-center",
+        "absolute -inset-x-3 top-1/2 grid -translate-y-1/2 justify-items-center gap-3 text-center",
       )
       .children(
         // The message alone is the alert. The button beside it changes its label while it reads,
@@ -268,53 +307,62 @@ const view = GameDef.view((h, model) => {
         h.p
           .key(`failure-${model.failures}`)
           .attr("role", "alert")
-          .class("text-sm font-medium")
+          .class("text-[15px] font-medium")
           .children(TROUBLE[trouble.reason]),
-        // A Track with no words has nothing to try again. The way out is the Track bar.
+        // A Track with no words has nothing to try again. The way out is another Track.
         trouble.reason === "TrackUnavailable"
-          ? h.p.class("text-sm text-muted-foreground").children("Pick another Track above.")
+          ? h.p.class("text-base text-muted-foreground").children("Pick another word.")
           : h.button
               .attrs({ type: "button", "aria-disabled": result.waiting ? "true" : "false" })
-              .class(buttonClass("outline", "sm"), result.waiting && "text-muted-foreground")
+              .class(buttonClass("neutral"), result.waiting && "text-muted-foreground")
               .on("click", GameMessage.ClickedTryAgain())
               .children(result.waiting ? "Trying…" : "Try again"),
       );
 
+  const hint =
+    Row.is("Unanswered")(model.row) && !over
+      ? h.span
+          .attr("role", "alert")
+          .children(
+            h.span.class("font-medium text-foreground").children("Could not send that guess."),
+            " Press Enter to try again.",
+          )
+      : over && !model.sheet
+        ? h.button
+            .attr("type", "button")
+            .class(buttonClass("neutral"))
+            .on("click", GameMessage.ClickedSeeResult())
+            .children("See result")
+        : ready && guesses.length === 0 && model.typed === "" && "Type to start.";
+
   /*
-    Always two lines of room, because a Guess that did not send needs both, and the board must not
-    jump at the moment one fails. `410px` in `Board.ts` counts this strip.
+    Always two lines of room, because the longest message needs both on a phone, and the board must
+    not jump when one comes. `--chrome` in `Board.ts` counts this strip.
   */
-  const strip = h.p
-    .class("grid min-h-11 place-items-center gap-0.5 text-center text-sm text-muted-foreground")
+  const strip = h.div
+    .class("grid h-10 place-items-center text-center text-base leading-5 text-muted-foreground")
     .children(
-      Row.is("Unanswered")(model.row)
-        ? h.span
-            .attr("role", "alert")
-            .class("grid justify-items-center gap-0.5")
-            .children(
-              h.span.class("font-medium text-foreground").children("Could not send that Guess."),
-              h.span("Press Enter to try again."),
-            )
-        : over && !model.sheet
-          ? h.button
-              .attr("type", "button")
-              .class("underline underline-offset-4 hover:text-foreground")
-              .on("click", GameMessage.ClickedSeeResult())
-              .children("See result")
-          : ready && guesses.length === 0 && model.typed === "" && "Type to start.",
+      // Always there, because a screen reader hears what changes inside it, not that it arrived.
+      h.output
+        .class("font-medium text-foreground empty:hidden")
+        .children(
+          model.note !== null && h.span.key(`note-${model.note.id}`).children(model.note.text),
+        ),
+      model.note === null && hint,
     );
 
-  return h.div.class("contents").children(
-    // The sheet is outside the blurred half, so a finished board can be screenshotted without its
-    // letters, while the Track bar above stays sharp and usable.
-    h.div.class("relative flex min-h-0 flex-1 flex-col").children(
+  return h.div
+    .class("relative flex min-h-0 min-w-0 flex-col overflow-clip [grid-area:game]")
+    .children(
+      // The sheet is outside the blurred half, so a finished board can be screenshotted without its
+      // letters, while the list of Tracks stays sharp and usable.
       h.div
         .class("flex min-h-0 flex-1 flex-col", model.sheet && "blur-[6px]")
         .attr("inert", model.sheet ? "" : undefined)
         .children(
           h.main
             .class(
-              "grid min-h-0 flex-1 [place-content:safe_center] justify-items-center gap-4 overflow-y-auto px-4 py-3",
+              "grid min-h-0 flex-1 [place-content:safe_center] justify-items-center gap-3 overflow-y-auto px-4 pt-2 pb-1",
             )
             .children(
               Board(h, {
@@ -335,9 +383,9 @@ const view = GameDef.view((h, model) => {
             guesses: turning === null ? guesses : guesses.slice(0, turning),
             ready,
             onPress: (key) =>
-              key === "ENTER"
+              key === "Enter"
                 ? GameMessage.PressedEnter({ day: wordlexDay() })
-                : key === "DEL"
+                : key === "Delete"
                   ? GameMessage.PressedDelete()
                   : GameMessage.PressedLetter({ letter: key }),
           }),
@@ -346,24 +394,13 @@ const view = GameDef.view((h, model) => {
         h.div
           .attr("aria-hidden", "true")
           .class("motion-safe:animate-scrim-in absolute inset-0 bg-background/45"),
-    ),
-    model.sheet &&
-      board !== undefined &&
-      ResultSheet(h, {
-        props: { board, track },
-        onEmit: { RequestedClose: () => GameMessage.RequestedCloseResultSheet() },
-      }),
-    // Above the sheet, so a note is never buried. Presses fall through it only then: one aimed at
-    // a button of the sheet would land here and count as a press outside it.
-    model.note !== null &&
-      h.output
-        .key(`note-${model.note.id}`)
-        .class(
-          "motion-safe:animate-toast-in fixed inset-x-0 bottom-2 z-30 mx-auto w-max max-w-[92vw] rounded-lg bg-foreground px-3.5 py-2 text-center text-[13px] font-medium text-background shadow-[0_8px_24px_-12px_rgb(0_0_0/0.5)]",
-          model.sheet && "pointer-events-none",
-        )
-        .children(model.note.text),
-  );
+      model.sheet &&
+        board !== undefined &&
+        ResultSheet(h, {
+          props: { board, track, next },
+          onEmit: { RequestedClose: () => GameMessage.RequestedCloseResultSheet() },
+        }),
+    );
 });
 
 /**
@@ -394,18 +431,18 @@ export const Game = GameDef.make({
         ? $.model
         : $.evolve({ typed: (typed) => typed.slice(0, -1), row: Row.Typing() }),
     PressedEnter: pressedEnter,
-    PressedEscape: ($) => $.evolve({ sheet: false }),
+    PressedEscape: closedSheet,
     // The button stays enabled while it reads: a disabled one would lose focus in mid-press.
     ClickedTryAgain: ($) =>
       $.queries.board.waiting ? $.model : $.run(ReadBoardAgain.make({ track: $.props.track })),
     ClickedSeeResult: ($) => $.evolve({ sheet: true }),
-    RequestedCloseResultSheet: ($) => $.evolve({ sheet: false }),
+    RequestedCloseResultSheet: closedSheet,
     FailedGetBoard: ($) => $.evolve({ failures: (failures) => failures + 1 }),
     ChangedReducedMotion: ($, { reduced }) => $.evolve({ reducedMotion: reduced }),
     ScoredGuess: scoredGuess,
     // Our Dictionary is missing a word, and the API has written it down (ADR 0009).
     RefusedUnknownWord: ($, { game }) =>
-      $.combine(keep(game), refuse("Not in our Dictionary yet. Noted.")).evolve({
+      $.combine(keep(game), refuse("Not in our dictionary yet. We noted it.")).evolve({
         row: Row.Typing(),
       }),
     FoundGameOver: ($, { game }) => $.combine(keep(game), emptyRow).evolve({ sheet: true }),
@@ -415,7 +452,7 @@ export const Game = GameDef.make({
     CompletedHop: ($) => $.evolve({ hopping: false }),
     CompletedShake: ($) => $.evolve({ shaking: false }),
     CompletedWaitBeforeSheet: ($) => $.evolve({ sheet: true }),
-    CompletedWaitWithNote: ($) => $.evolve({ note: null }),
+    CompletedWaitWithNote: ($) => ($.model.sheet ? $.model : $.evolve({ note: null })),
   },
   subscriptions: ({ props }) => [
     HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reduced) =>

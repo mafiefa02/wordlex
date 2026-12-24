@@ -1,8 +1,7 @@
 # @wordlex/landing
 
-The marketing site: static Astro, built on the `@afiefabd/design` design system. It has three
-pages, `/`, `/privacy` and `/tos`, and no client framework. The Mark colours, the icons and the
-theme script come from `@wordlex/ui`.
+The marketing site: static Astro, with no client framework. It has three pages, `/`, `/privacy`
+and `/tos`. The design system, the Marks, the icons and the theme script come from `@wordlex/ui`.
 
 With Daily-only play, a visitor who clicks through gets one Game per Track and then waits until
 tomorrow. This page has to sell the ritual, not the immediacy.
@@ -14,7 +13,6 @@ tomorrow. This page has to sell the ritual, not the immediacy.
 | `src/legal.ts` | The date each legal page last changed. Change it with the wording. |
 | `src/components/` | Astro components. `PlayForm`, `PickerMenu` and `ThemeToggle` have a script. |
 | `src/examples.ts` | The words on the example boards. A test keeps the solved ones out of the Answer Pool. |
-| `src/styles/fonts.css` | Written by `pnpm exec design fonts jakarta`. Do not edit it. |
 
 ## The home page
 

@@ -37,6 +37,7 @@ export const Today = Schema.Struct({
     }),
   ),
 });
+export type Today = typeof Today.Type;
 
 const Badge = Schema.Struct({
   id: Schema.String,

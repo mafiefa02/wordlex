@@ -10,7 +10,7 @@ import { ApiClient } from "#api/ApiClient";
 import { answered, failed, ScriptedApi } from "#testing/ScriptedApi";
 import { Game, GameLayer } from "./Game.ts";
 
-const props = { track: { language: "en", length: 5 }, popupOpen: false } as const;
+const props = { track: { language: "en", length: 5 }, next: null, popupOpen: false } as const;
 const empty: Board = { day: wordlexDay(), status: "playing", guesses: [] };
 const won: Board = {
   ...empty,
@@ -39,9 +39,9 @@ layer(ScriptedApi.layer.pipe(Layer.provideMerge(TestHost.layer())), { buildPerTe
         yield* play.expect(HtmlLocator.label("S, exact")).toExist();
 
         // The row turns, the Tiles hop, and only then does the sheet come up.
-        yield* play.expect(Locator.text("Solved in 1.")).toBeAbsent();
+        yield* play.expect(Locator.text("Solved in 1")).toBeAbsent();
         yield* TestClock.adjust("1100 millis");
-        yield* play.expect(Locator.text("Solved in 1.")).toExist();
+        yield* play.expect(Locator.text("Solved in 1")).toExist();
         expect(api.asked.map(({ path }) => path)).toEqual([
           "/api/daily/en/5",
           "/api/guess",

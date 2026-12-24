@@ -9,8 +9,9 @@ The game and its API: one Effect 4 server that renders Effect UI pages and answe
 | `src/routes.ts`, `src/App.ts` | The typed routes, and the root that picks a page |
 | `src/pages/` | One component per page |
 | `src/game/` | The board, the keyboards, the result sheet, sharing, and the queries behind them |
+| `src/today/` | The list of Tracks, how the Player stands on each, and which one comes next |
 | `src/account/` | Signing in and out, and the Account menu |
-| `src/components/` | What several parts share: the logo, the Track bar, the button's look |
+| `src/components/` | What several parts share: the logo, the icons, the button's look |
 | `src/styles.css` | Every keyframe of the board's motion |
 | `src/api/` | The API contract and the typed client. The browser imports these. |
 | `src/server/` | Handlers and everything else the browser must never import (ADR 0003) |
@@ -20,14 +21,20 @@ The game and its API: one Effect 4 server that renders Effect UI pages and answe
 
 ## The page
 
-There is one page, `/`. The Track is in its URL, as `/?lang=jv&length=7`, so every pill in the Track
-bar is a link. A value that is not a language or a length falls back by itself: `?lang=jv&length=99`
+There is one page, `/`. The Track is in its URL, as `/?lang=jv&length=7`, so every Track in the
+list is a link. A value that is not a language or a length falls back by itself: `?lang=jv&length=99`
 opens Javanese with 5 Tiles. A half that is the default, `en` or `5`, is left out of the links.
 
-**The server renders the shell, and the browser asks for the board.** The header, the Track bar, and
-an empty board of the right shape are in the HTML. A render carries no cookies, so it cannot know
+**The server renders the shell, and the browser asks for the board.** The header, the list of
+Tracks, and an empty board of the right shape are in the HTML. A render carries no cookies, so it cannot know
 whose board to draw. A reload shows the last board at once, from the browser's storage: see
 [The saved board](../../docs/board-offline-cache-design.md).
+
+**One list of Tracks, in two places.** From 900px it is in a sidebar. Below that, the button in the
+header opens it as a panel. `GetToday` says how the Player stands on each Track, and `KeepBoard`
+writes every Guess into it. Without that answer the list is still links.
+
+**A focused link keeps Enter.** So choosing a Track gives focus up, and the next Enter sends the row.
 
 **The first Enter starts the Game.** Typing needs no Game. The first Guess gets `NO_GAME_TOKEN`, so
 the page starts a Game and sends the same Guess again, with the same `Idempotency-Key` (ADR 0022).
@@ -35,7 +42,8 @@ the page starts a Game and sends the same Guess again, with the same `Idempotenc
 next Enter cannot spend a second row (ADR 0024).
 
 **A Guess outlives its screen.** A Player who opens another Track while a Guess is out still spent
-it. `SendGuess` lets the request finish, and has the board read again if they came back.
+it. `SendGuess` lets the request finish, and then has the list of Tracks read again, and the board if
+they came back.
 
 **Motion is in CSS, and `src/game/Game.ts` waits for it.** The durations are in both places. Every
 animation runs once, except the wave of a row whose Guess is out. All of it is off for a Player who

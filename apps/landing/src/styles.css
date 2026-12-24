@@ -1,7 +1,4 @@
-@import "tailwindcss";
-@import "@afiefabd/design/tailwind.css";
-@import "./styles/fonts.css";
-@import "@wordlex/ui/marks.css";
+@import "@wordlex/ui/globals.css";
 
 @theme {
   --animate-tile-in: tile-in 360ms var(--ease-out) both;

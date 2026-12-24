@@ -17,17 +17,21 @@ export class ScriptedApi extends Context.Service<
   {
     readonly asked: ReadonlyArray<Asked>;
     readonly willAnswer: (...answers: ReadonlyArray<Answer | Effect.Effect<Answer>>) => void;
+    /** For a page that asks several things at once. It goes before `willAnswer`, and stays. */
+    readonly alwaysAnswers: (path: string, answer: Answer) => void;
   }
 >()("play/testing/ScriptedApi") {
   static readonly layer = Layer.effectContext(
     Effect.sync(() => {
       const asked: Array<Asked> = [];
       const answers: Array<Answer | Effect.Effect<Answer>> = [];
+      const standing = new Map<string, Answer>();
 
       const answer = Effect.fnUntraced(function* (request: HttpClientRequest.HttpClientRequest) {
         const { headers, url } = request;
-        asked.push({ path: new URL(url).pathname, key: headers["idempotency-key"] });
-        const next = answers.shift();
+        const path = new URL(url).pathname;
+        asked.push({ path, key: headers["idempotency-key"] });
+        const next = standing.get(path) ?? answers.shift();
         if (next === undefined) return yield* Effect.die(`the script has no answer for ${url}`);
         const given = Effect.isEffect(next) ? yield* next : next;
         if (given === "lost") {
@@ -44,6 +48,7 @@ export class ScriptedApi extends Context.Service<
       return Context.make(ScriptedApi, {
         asked,
         willAnswer: (...next) => void answers.push(...next),
+        alwaysAnswers: (path, next) => void standing.set(path, next),
       }).pipe(
         Context.add(
           HttpClient.HttpClient,
