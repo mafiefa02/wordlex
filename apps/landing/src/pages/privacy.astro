@@ -18,10 +18,10 @@ import LegalLayout from "../layouts/LegalLayout.astro";
 
   <LegalSection title="Playing without an account">
     <p>
-      Each Track you open sets one signed, <code>httpOnly</code> cookie named{" "}
-      <code>wordlex_game_&lt;language&gt;_&lt;length&gt;</code>, holding an opaque Game id. It
-      expires when that WordleX Day ends. There are at most twelve, and they are the only thing that
-      identifies you.
+      Opening a Track sets nothing. Your first Guess on a Track starts a Game and sets one signed,{" "}
+      <code>httpOnly</code> cookie named <code>wordlex_game_&lt;language&gt;_&lt;length&gt;</code>,
+      holding an opaque Game id. It expires when that WordleX Day ends. There are at most twelve,
+      and they are the only thing that identifies you.
     </p>
     <p>
       We keep a record of each Game and each Guess &mdash; the words typed and when. Words you type
@@ -49,6 +49,19 @@ import LegalLayout from "../layouts/LegalLayout.astro";
       One session cookie is set, <code>httpOnly</code> and <code>Secure</code>, scoped so that
       signing in once covers the whole site. There are no tracking, advertising or analytics
       cookies.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Kept in your browser">
+    <p>
+      So that a reload shows your board at once, your browser keeps today&rsquo;s board of each
+      Track you opened, in <code>localStorage</code>: your Guesses and their Marks. The Answer of a
+      Game you lost is never kept there. A saved board is ignored once its WordleX Day is over and
+      deleted the next time the page reads it, and signing out clears them all.
+    </p>
+    <p>
+      Changing the theme sets a cookie named <code>wordlex-theme</code>, holding <code>light</code>{" "}
+      or <code>dark</code> for a year. It says nothing about who you are.
     </p>
   </LegalSection>
 
