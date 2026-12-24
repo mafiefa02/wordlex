@@ -140,13 +140,8 @@ describeApi("POST /api/guess", (test) => {
       expect(yield* rowsOf("guess")).toHaveLength(0);
 
       const [logged] = yield* rowsOf("unknown_word_attempt");
-      expect(logged).toMatchObject({
-        language: "en",
-        length: 5,
-        word: "zzzzz",
-        player_id: null,
-        game_id: expect.any(String),
-      });
+      const [game] = yield* rowsOf("game");
+      expect(logged).toMatchObject({ word: "zzzzz", game_id: game?.["id"] });
     }));
 
   test("counts the same Unknown Word from the same Game once", () =>

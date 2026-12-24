@@ -18,6 +18,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { fold } from "../packages/domain/src/fold.ts";
 
 // Resolved against this file, so the script behaves the same run from anywhere.
 const REPO = new URL("../", import.meta.url);
@@ -51,8 +52,6 @@ const SU_JV_THRESHOLD = 3;
 const FREQ_CUT = 10_000; // ADR 0004's Answer Pool cut for EN and ID
 const WEB2 = "/usr/share/dict/web2";
 
-/** Strips accents and lowercases, matching how the Dictionary lookup normalises. */
-const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const isWord = (s) => /^[a-z]+$/.test(s);
 
 const REFRESH = process.argv.includes("--refresh");
