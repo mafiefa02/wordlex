@@ -239,9 +239,9 @@ const crossLingual = ["en", "de", "es", "fr", "tr", "pt"].map((l) =>
 );
 const crossCount = (w) => crossLingual.reduce((n, set) => n + (set.has(w) ? 1 : 0), 0);
 
-const vulgar = requireNonEmpty(
-  "SU and JV blocklist",
-  wordSet(await readFile(new URL("data/vulgar-su-jv.txt", REPO), "utf8")),
+const notAnswers = requireNonEmpty(
+  "list of words that are not Answers",
+  wordSet(await readFile(new URL("data/not-answers.txt", REPO), "utf8")),
 );
 
 const english = displayMap(toLines(src["en_dict.txt"]));
@@ -309,7 +309,9 @@ function answerPool(language, length) {
       );
       return {
         pool,
-        kept: pool.filter((w) => crossCount(w) < SU_JV_THRESHOLD && !isName(w) && !vulgar.has(w)),
+        kept: pool.filter(
+          (w) => crossCount(w) < SU_JV_THRESHOLD && !isName(w) && !notAnswers.has(w),
+        ),
       };
     }
   }

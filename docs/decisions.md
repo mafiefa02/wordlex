@@ -41,7 +41,8 @@ choices look like bugs:
 - The English filter needs macOS, for the cased dictionary at `/usr/share/dict/web2`.
 
 No public profanity list exists for Indonesian, Sundanese or Javanese. We wrote
-`data/vulgar-su-jv.txt` by hand for the last two. Indonesian has none yet.
+`data/not-answers.txt` by hand for the last two. It also holds names and foreign words that
+the filters miss. Indonesian has none yet.
 
 ### 0009: Unknown Words are recorded and reviewed by a speaker
 

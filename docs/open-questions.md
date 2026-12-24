@@ -22,9 +22,9 @@ its own endpoint is what makes gating cheap when it is time.
 
 ## Launch gates
 
-None left that are about words. `scripts/build-words.mjs` is back and `data/words.csv` is committed: 182,505 Dictionary rows across the twelve Tracks, of which 10,666 are answerable. After the proper-noun filter, the English blocklist, LDNOOBW, drops 28 further words.
+None left that are about words. `scripts/build-words.mjs` is back and `data/words.csv` is committed: 182,505 Dictionary rows across the twelve Tracks, of which 10,615 are answerable. After the proper-noun filter, the English blocklist, LDNOOBW, drops 28 further words.
 
-One measurement to keep in view: the filters leave Sundanese 5-letter with 413 answerable words, so that Track starts repeating after about thirteen months. Nothing breaks — an exhausted pool starts again as the next Rotation (ADR 0019) — but see "Answer Pool runway" below.
+One measurement to keep in view: the filters leave Sundanese 5-letter with 410 answerable words, so that Track starts repeating after about thirteen months. Nothing breaks — an exhausted pool starts again as the next Rotation (ADR 0019) — but see "Answer Pool runway" below.
 
 Every word-*quality* step is still either mechanical or deferred — see ADR 0004.
 

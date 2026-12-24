@@ -4,8 +4,8 @@
 Answer. `node scripts/build-words.mjs` writes it. Do not edit it by hand, because the next run
 would undo the edit. ADR 0004 in `docs/decisions.md` explains the choices.
 
-`vulgar-su-jv.txt` lists words that are never an Answer in Sundanese or Javanese. This one is
-edited by hand.
+`not-answers.txt` lists words that can be typed but are never an Answer in Sundanese or Javanese.
+This one is edited by hand.
 
 ## Sources and credits
 
