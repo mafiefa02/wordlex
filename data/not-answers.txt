@@ -1,6 +1,6 @@
-# Words that can be typed but are never an Answer in Indonesian, Sundanese or
-# Javanese, one per line.
-# Written by hand, because no public list exists. No Sundanese or Javanese speaker has reviewed it.
+# Words that can be typed but are never an Answer in Indonesian, Sundanese,
+# Javanese or Afrikaans, one per line.
+# Written by hand, because no public list exists. No Sundanese, Javanese or Afrikaans speaker has reviewed it.
 # When in doubt, add the word: a Player can still type it.
 
 # Vulgar words and insults
@@ -131,3 +131,10 @@ sereal
 subordo
 warsih
 yesus
+
+# Afrikaans
+blanke
+maagd
+sondae
+tering
+verkrag

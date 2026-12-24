@@ -35,6 +35,8 @@ const SAKA_0_2_8 = `${SAKA}/eb0b05bcd99f37eb9e35031be08a2f01a3f89e38/saka/dict`;
 const SAKA_0_4_0 = `${SAKA}/40a40ff41efa51727edf61f83e1245b7aeb93949/saka/dict`;
 const GOOGLE =
   "https://raw.githubusercontent.com/google/language-resources/a90601024f07ab7e96c911243324e0adeb16da96";
+const LIBREOFFICE =
+  "https://raw.githubusercontent.com/LibreOffice/dictionaries/892f0f402cf8347aa3273f774365c094c310cf1b";
 
 const SOURCES = {
   "su_old.json": `${SAKA_0_2_8}/sunda_dict.json`,
@@ -43,6 +45,13 @@ const SOURCES = {
   "jv_core.json": `${SAKA_0_4_0}/jawa_dict.json`,
   "su_google.tsv": `${GOOGLE}/su/data/lexicon.tsv`,
   "jv_google.tsv": `${GOOGLE}/jv/data/lexicon.tsv`,
+  "af_nchlt.tsv": `${GOOGLE}/third_party/nchlt_inlang/release/dictionaries/nchlt_afr.dict`,
+  "af_google.scm": `${GOOGLE}/af/festvox/lexicon.scm`,
+  "af_spelling.dic": `${LIBREOFFICE}/af_ZA/af_ZA.dic`,
+  "af_spelling.aff": `${LIBREOFFICE}/af_ZA/af_ZA.aff`,
+  // The full list, because Afrikaans has too few subtitles for a list of 50,000.
+  "af_freq.txt":
+    "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/af/af_full.txt",
   "id.txt":
     "https://raw.githubusercontent.com/Wikidepia/indonesian_datasets/master/dictionary/wordlist/data/wordlist.txt",
   "en_dict.txt": "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt",
@@ -68,7 +77,7 @@ const LENGTHS = [5, 6, 7];
 // Indonesian genuinely contains a lot of loanwords.
 const ID_THRESHOLD = 4;
 const SU_JV_THRESHOLD = 3;
-const FREQ_CUT = 10_000; // ADR 0004's Answer Pool cut for EN and ID
+const FREQ_CUT = 10_000; // ADR 0004's Answer Pool cut for EN, ID and AF
 // The same cut for SU and JV. It is lower because these ranks count only words of 5 to 7 letters.
 const WIKI_CUT = 5_000;
 const WEB2 = "/usr/share/dict/web2";
@@ -137,6 +146,48 @@ const lexiconWords = (tsv) =>
   toLines(tsv)
     .map((line) => line.split("\t")[0])
     .filter((spelling) => /^\p{Ll}/u.test(spelling));
+
+/** The lower-case spellings in a Festival lexicon, where an entry starts with `("appel" nil`. */
+const festivalWords = (scm) =>
+  scm
+    .matchAll(/^\("(\p{Ll}[^"]*)"/gmu)
+    .map(([, spelling]) => spelling)
+    .toArray();
+
+/**
+ * The lower-case spellings that a Hunspell spellchecker accepts. A line such as `vry/H` is a word
+ * and the names of the rules that apply to it, and rule H makes `vryheid`. Each word gets one rule
+ * at a time, so a word with both a prefix and a suffix is missing.
+ */
+function spellcheckerWords(dic, aff) {
+  const rules = new Map();
+  for (const line of toLines(aff)) {
+    // A rule has five fields. The line that opens a group of rules has four.
+    const [kind, name, strip, add, condition] = line.split(/\s+/);
+    if (condition === undefined || (kind !== "SFX" && kind !== "PFX")) continue;
+    const rule = {
+      isSuffix: kind === "SFX",
+      strip: strip === "0" ? "" : strip,
+      add,
+      applies: new RegExp(kind === "SFX" ? `(?:${condition})$` : `^(?:${condition})`, "u"),
+    };
+    rules.set(name, [...(rules.get(name) ?? []), rule]);
+  }
+  const words = [];
+  for (const line of toLines(dic)) {
+    const [word, names = ""] = line.split("/");
+    if (!/^\p{Ll}/u.test(word)) continue;
+    words.push(word);
+    for (const rule of [...names].flatMap((name) => rules.get(name) ?? [])) {
+      const { isSuffix, strip, add, applies } = rule;
+      if (!applies.test(word)) continue;
+      words.push(
+        isSuffix ? word.slice(0, word.length - strip.length) + add : add + word.slice(strip.length),
+      );
+    }
+  }
+  return words;
+}
 
 const LOWER = /(?<![\p{L}\d'-])\p{Ll}{5,7}(?![\p{L}\d'-])/gu;
 // Only in the middle of a sentence, because its first word has a capital too.
@@ -226,6 +277,7 @@ if (fromCache.length) {
 const indonesian = requireNonEmpty("Indonesian wordlist", wordSet(src["id.txt"]));
 const idRank = requireNonEmpty("id frequency list", freqRank(src["id_freq.txt"]));
 const enRank = requireNonEmpty("en frequency list", freqRank(src["en_freq.txt"]));
+const afRank = requireNonEmpty("af frequency list", freqRank(src["af_freq.txt"]));
 const blocklist = requireNonEmpty("English blocklist", wordSet(src["en_block.txt"]));
 
 // Only-ever-capitalised in a cased dictionary means proper noun (ADR 0004).
@@ -299,6 +351,15 @@ for (const [language, sources] of Object.entries(regionals)) {
   }
 }
 
+/** The sources of AF, from the most trusted to the least. */
+const afrikaans = {
+  // Checked by hand by its authors, who took the names and the foreign words out.
+  nchlt: displayMap(lexiconWords(src["af_nchlt.tsv"])),
+  google: displayMap(festivalWords(src["af_google.scm"])),
+  spelling: displayMap(spellcheckerWords(src["af_spelling.dic"], src["af_spelling.aff"])),
+};
+for (const [name, words] of Object.entries(afrikaans)) requireNonEmpty(`af ${name} words`, words);
+
 /** The Dictionary for each language: everything typeable, pollution included. */
 const dictionaries = {
   en: english,
@@ -311,6 +372,7 @@ const dictionaries = {
     indonesianDisplay,
   ),
   jv: merge(regionals.jv.core, regionals.jv.google, regionals.jv.old, extras("jv")),
+  af: merge(afrikaans.nchlt, afrikaans.google, afrikaans.spelling, extras("af")),
 };
 for (const [language, dictionary] of Object.entries(dictionaries)) {
   requireNonEmpty(`${language} dictionary`, dictionary);
@@ -320,7 +382,7 @@ for (const [language, dictionary] of Object.entries(dictionaries)) {
  * ADR 0004's Answer Pool, plus the mechanical filters. Each language narrows a
  * too-large dictionary by frequency. SU and JV also ask who vouches for a word:
  * the basic vocabulary can vouch for any, and Google only for one that is neither
- * Indonesian nor English. The cross-lingual test runs as a filter rather than
+ * Indonesian nor English. AF takes only what NCHLT vouches for. The cross-lingual test runs as a filter rather than
  * a review list because nobody is going to read the list — ADR 0004 says why.
  */
 function answerPool(language, length) {
@@ -340,6 +402,15 @@ function answerPool(language, length) {
       return {
         pool,
         kept: pool.filter((w) => crossCount(w) < ID_THRESHOLD && !notAnswers.has(w)),
+      };
+    }
+    case "af": {
+      const pool = words.filter(
+        (w) => extraAnswers.has(`af ${w}`) || (afrikaans.nchlt.has(w) && afRank.get(w) < FREQ_CUT),
+      );
+      return {
+        pool,
+        kept: pool.filter((w) => !blocklist.has(w) && !notAnswers.has(w)),
       };
     }
     default: {
@@ -362,11 +433,11 @@ function answerPool(language, length) {
   }
 }
 
-const NAMES = { en: "English", id: "Indonesian", su: "Sundanese", jv: "Javanese" };
+const NAMES = { en: "English", id: "Indonesian", su: "Sundanese", jv: "Javanese", af: "Afrikaans" };
 const rows = [];
 const table = [];
 
-for (const language of ["en", "id", "su", "jv"]) {
+for (const language of ["en", "id", "su", "jv", "af"]) {
   const dictionary = dictionaries[language];
   const line = { language, dictionary: 0, before: [], after: [] };
   for (const length of LENGTHS) {
