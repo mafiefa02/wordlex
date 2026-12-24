@@ -37,7 +37,7 @@ const readMigrations = Effect.gen(function* () {
  * Runs a whole file. The client sends one statement at a time, and only Postgres can split a file
  * safely, because function bodies contain semicolons. `execute` takes the whole text.
  */
-const execute = Effect.fnUntraced(function* (text: string) {
+export const execute = Effect.fnUntraced(function* (text: string) {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`
     create or replace function pg_temp.run_migration(migration text) returns void

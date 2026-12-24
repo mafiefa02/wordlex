@@ -57,7 +57,12 @@ They are rows, not files, so that a reviewer's correction does not need a deploy
 the same reason the table is never cached in memory.
 
 `status = 'rejected'` means "not a real word". `in_answer_pool = false` means "a real
-word, but a bad Answer". The seed must never overwrite a row that a human reviewed.
+word, but a bad Answer".
+
+The seed must never overwrite a row that a human reviewed. A trigger sets `reviewed_at` on
+every word that anyone but the seed adds, changes or judges, so a reviewer has nothing to
+remember. To replace a word, reject it and add the right one. If you rename its row instead,
+the next seed adds the old word again.
 
 ## The day
 
@@ -92,8 +97,9 @@ Player adds at most twelve Games a day, so the query is cheap.
 No Badge rewards speed, a high win rate or a low Guess count. A "solved in one" Badge
 would make it worth playing anonymously first to learn the Answer (0010).
 
-`badge_award` is a cache, so that the app can show what is new. It is written when a
-Game ends and on a Game's first Guess, the two moments the earned set can change.
+`badge_award` is a cache, so that the app can show what is new. It is written at the three
+moments the earned set can change: a Game's first Guess, the end of a Game, and a sign-in that
+carries Games over (0027).
 
 ### 0020: Nothing deletes a Player
 
