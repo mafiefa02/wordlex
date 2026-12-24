@@ -83,7 +83,10 @@ pool would shift a hash and change past Answers.
   until rollover.
 - `wordlex_day()` in SQL is a deliberate second copy of `packages/domain/src/day.ts`.
   Keep it `STABLE`. `IMMUTABLE` would let Postgres freeze the date in a cached plan.
-- When a pool runs out, it starts again as the next Rotation.
+- When a pool runs out, it starts again as the next Rotation. A unique constraint keeps a word
+  to one Daily per Rotation, because two days issued at once cannot see each other's word.
+- `word` and `daily` accept only the twelve Tracks of `packages/domain/src/track.ts`. A new
+  language or length needs a migration that widens both checks.
 
 ## Players and Games
 

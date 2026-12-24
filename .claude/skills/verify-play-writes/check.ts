@@ -22,6 +22,7 @@ const COVERED = [
   "apps/play/src/server/Database.ts",
   "apps/play/migrations/0000_init.sql",
   "apps/play/migrations/0005_spicy_bloodscream.sql",
+  "apps/play/migrations/0009_database_rules.sql",
 ];
 
 const TLC = {
