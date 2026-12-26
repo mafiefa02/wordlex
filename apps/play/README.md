@@ -1,10 +1,11 @@
 # @wordlex/play
 
-The game and its API: one Effect 4 server that renders Effect UI pages and answers `/api/*`.
+The game and its API: one Effect 4 server that renders Effect UI pages and answers `/api/*`
+and `/mcp`.
 
 | Path | What it is |
 |---|---|
-| `src/entry.server.ts` | The whole server, as one Layer: the API and every page |
+| `src/entry.server.ts` | The whole server, as one Layer: the API, the MCP server and every page |
 | `src/entry.client.ts` | Hydrates the page in the browser |
 | `src/routes.ts`, `src/App.ts` | The typed routes, and the root that picks a page |
 | `src/pages/` | One component per page |
@@ -96,6 +97,32 @@ curl -X POST localhost:3001/api/game -b jar -c jar \
 
 To sign in locally, create a Google OAuth client of type "Web application". Its redirect URI must be
 exactly `http://localhost:3001/api/auth/callback/google`.
+
+## The MCP server
+
+`/mcp` lets an AI assistant play today's Dailies for the person it talks to. It is public, and needs
+no sign-in. Any MCP client connects with the URL alone, over Streamable HTTP:
+`https://play.wordlex.afiefabd.com/mcp`.
+
+| Tool | What it does |
+|---|---|
+| `get_today` | Lists the open Tracks, and gives the `start_key` |
+| `start_game` | Starts a Game on a Track, and gives the `game` that names it |
+| `send_guess` | Sends a Guess, and returns the board. After the last one, also the Answer and a result to share. |
+
+The tools are in `src/server/McpTools.ts`. They call `/api/*` inside the process, so a change to a rule
+of the game belongs in the API and not there. `src/server/McpLive.ts` is the connection. Read ADR 0033
+before you change either one.
+
+To call it without a client:
+
+```sh
+curl localhost:3001/mcp \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_today","arguments":{}}}'
+```
+
+A web page of another site cannot call it: a request with an `Origin` gets a 403.
 
 ## The database
 

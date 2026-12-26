@@ -1,10 +1,10 @@
 {
-  "commit": "96401778b6b6cda942960b0a175cb2ef11b3a4fa",
+  "commit": "e86a4fbbc5c664c56b323b2e95e475916ff55bc2",
   "files": {
     "apps/play/src/server/StartGame.ts": "8c38cb715e9e1abe5dbe9b6b51be7ae3f1cbed0414d06f2eeb8dd7c979e14cd2",
     "apps/play/src/server/SubmitGuess.ts": "761a87b37ec6878fbd25556fe5a6a1bbe5997c7224de793a2d5528145899c5df",
     "apps/play/src/server/Games.ts": "a6248cd80cee0490ecbfa8d708a3d8577e97e72ad1e81e6bffe959b47be57d69",
-    "apps/play/src/server/GameTokens.ts": "034b20679dcff225db8aceff2357749d84a03eef603319ee4d1afa272f3735b2",
+    "apps/play/src/server/GameTokens.ts": "78915d09a5ef2379fd239c1c27cf4b2f79ec2501bc66085a598ba0090e0d09c2",
     "apps/play/src/server/Players.ts": "d2bee19ad4e3bea51885f9d9a596d481ffab6ba2c13f9c91e5bf79242bac4f84",
     "apps/play/src/server/Database.ts": "969e52126fdab638786233ac881cfa108706edd244a5097afa09a4cbc6ae0395",
     "apps/play/migrations/0000_init.sql": "a6b2583e2e70079a9c0ba566e2ef60064cfe7a3eb6df7237c2fa9b6b652377cb",

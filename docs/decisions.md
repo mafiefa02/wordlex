@@ -57,7 +57,8 @@ No public profanity list exists for Indonesian, Sundanese, Javanese or Afrikaans
 
 A Candidate's weight is the number of distinct Players who typed it, not the number of
 attempts. An attempt stores only its Game, because the Game knows the Track and the Player.
-The weight is `count(distinct coalesce(game.player_id, game.id))`.
+The weight is `count(distinct coalesce(game.player_id, game.id))`, over the Games that no assistant
+played (0033).
 
 Nothing is added to the Dictionary automatically, because that is how Indonesian would leak
 into Javanese. Do not cap how many one Game can record: a Sundanese speaker who hits many
@@ -68,8 +69,8 @@ rejections is the best evidence we get.
 Two signals flag a word: its Solve Rate, and whether anyone has ever typed it. Neither
 removes a word on its own, because a low Solve Rate often means a hard word.
 
-Solve Rate is Games won over Games finished. It includes anonymous Games and excludes
-Abandoned ones.
+Solve Rate is Games won over Games finished. It includes anonymous Games. It excludes Abandoned
+ones, and those that an assistant played (0033).
 
 ### 0018: The word lists live in one Postgres table
 
@@ -256,6 +257,30 @@ next number.
   writes to it.
 - `kysely` is here for the sign-in library alone, which builds its queries with it. It runs on
   the app's own connections.
+
+### 0033: An assistant plays through `/mcp`, as an anonymous browser
+
+`/mcp` is a public MCP server with three tools, and no sign-in. Each tool sends a request to our own
+`/api/*` inside the process, with no session. So the Answer, the Guess budget and every refusal
+come from the same code as in a browser, and `/mcp` allows nothing that `curl` did not.
+
+- **The server makes the start key.** A language model repeats uuids it has read, and on starting a
+  Game the Idempotency-Key is a credential (0024). Two Players could end up in one Game.
+  `get_today` gives out a random key with a signature, and `start_game` refuses any other.
+- **A start key** starts one Game per Track per WordleX Day. Sent again before the first Guess, it
+  returns the same Game. After that it is refused, as in 0024.
+- **`game`** is the Track and the Game token of 0022, passed as an argument because an MCP client has
+  no cookies. It plays that one anonymous Game until rollover.
+- **The key of a Guess is a hash of the Game and the word.** So the same word sent again is always a
+  retry, and never spends a second Guess. A Player cannot repeat a word on purpose here.
+- **An assistant's Games are not evidence.** They have no Player, so they add to no Streak and earn
+  no Badge. Their Unknown Words and results say what a model knows, not what a speaker knows. Leave
+  them out of the queries of 0009 and 0012 with `uuid_extract_version(game.idempotency_key) <> 8`.
+  Browsers make version 4.
+- **Nothing is remembered between requests**, because the next one can reach another instance.
+  Effect serves MCP 2026-07-28 that way. It keeps the clients of older revisions in memory, so
+  `McpLive.ts` runs each of their messages as a whole session. In December 2026 the official SDK
+  and the MCP Inspector still connect that way by default, so do not drop it yet.
 
 ## The interface
 
