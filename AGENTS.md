@@ -43,6 +43,8 @@ Read what your task touches, not all of it.
   the row they create, so a retry cannot spend a second Guess or start a second Game. On
   starting a Game that key is a credential. Read ADR 0024 before you touch it. Marking Badges
   as seen takes no key, because repeating it changes nothing.
+- `/mcp` lets an assistant play. Its tools call `/api/*` inside the process, so put a rule of the
+  game in the API and never in a tool (ADR 0033).
 - The board, the Account, and anything else of one Player are read in the browser, never in a server
   render (ADR 0031).
 - Google is the only way to sign in (ADR 0025). Signing in mints the `player` row

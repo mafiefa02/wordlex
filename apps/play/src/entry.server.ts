@@ -7,6 +7,7 @@ import { AppRoute } from "#routes";
 import { ApiLive } from "#server/ApiLive";
 import { InProcessHttpClient } from "#server/InProcessHttpClient";
 import { Logging } from "#server/Logging";
+import { McpLive } from "#server/McpLive";
 
 const Pages = layerHttp(App, {
   routes: AppRoute,
@@ -17,12 +18,12 @@ const Pages = layerHttp(App, {
 }).pipe(Layer.provide(InProcessHttpClient));
 
 /**
- * The whole deployable: `/api/*` and every page. HtmlServerVite serves it in dev and builds it.
+ * The whole deployable: `/api/*`, `/mcp` and every page. HtmlServerVite serves it in dev and builds it.
  *
  * It answers nothing until every variable in `.env.example` is there, because a server that half
  * works is harder to notice. A host reports only a 500, so the log has to name what is missing.
  */
-export default Layer.mergeAll(ApiLive, Pages).pipe(
+export default Layer.mergeAll(ApiLive, McpLive, Pages).pipe(
   Layer.tapCause((cause) => Effect.logFatal("the server could not start", cause)),
   Layer.provideMerge(Logging),
 );

@@ -43,7 +43,7 @@ global one. If you have one, `vp run check` is the same as `pnpm check`.
 | Path | What it is |
 |---|---|
 | [`apps/landing`](apps/landing) | Astro, static, `wordlex.afiefabd.com` |
-| [`apps/play`](apps/play) | Effect UI and its HTTP API in one server, `play.wordlex.afiefabd.com` |
+| [`apps/play`](apps/play) | Effect UI, its HTTP API and an MCP server in one server, `play.wordlex.afiefabd.com` |
 | [`packages/domain`](packages/domain) | The vocabulary, as types and functions |
 | [`packages/ui`](packages/ui) | The design system: tokens, fonts, theme script and artwork |
 

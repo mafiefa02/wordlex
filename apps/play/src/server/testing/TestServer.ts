@@ -23,6 +23,7 @@ import { ApiLive } from "#server/ApiLive";
 import { authOptions } from "#server/Auth";
 import { Database } from "#server/Database";
 import { GameTokens } from "#server/GameTokens";
+import { McpLive } from "#server/McpLive";
 import { migrate } from "#server/Migrations";
 
 /**
@@ -139,7 +140,7 @@ class TestServer extends Context.Service<
       const { handler } = yield* Effect.acquireRelease(
         Effect.sync(() =>
           HttpRouter.toWebHandler(
-            ApiLive.pipe(
+            Layer.merge(ApiLive, McpLive).pipe(
               Layer.provide([TestConfig, Layer.succeed(References.MinimumLogLevel, "Error")]),
             ),
             { disableLogger: true },
