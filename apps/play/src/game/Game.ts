@@ -9,6 +9,19 @@ import { buttonClass } from "#components/buttonClass";
 import { GetToday } from "#today/GetToday";
 import { withBoard } from "#today/standing";
 import { Board } from "./Board.ts";
+import {
+  deleteLetter,
+  Draft,
+  emptyDraft,
+  hasNoLetters,
+  moveRing,
+  ringFirstGap,
+  ringOf,
+  ringTile,
+  skipTile,
+  typeLetter,
+  wordOf,
+} from "./Draft.ts";
 import { GetBoard } from "./GetBoard.ts";
 import { Guesses } from "./Guesses.ts";
 import { Keyboard } from "./Keyboard.ts";
@@ -27,6 +40,9 @@ const NOTE = 1600;
 export const GameMessage = UiSchema.TaggedEnum({
   PressedLetter: { letter: Schema.String },
   PressedDelete: {},
+  PressedSpace: {},
+  PressedArrow: { by: Schema.Literals([-1, 1]) },
+  PressedTile: { column: Schema.Int },
   /** `day` is the WordleX Day at the press, which the board on screen may not belong to. */
   PressedEnter: { day: Schema.String },
   PressedEscape: {},
@@ -169,7 +185,7 @@ const GameDef = Html.component({
     popupOpen: Schema.Boolean,
   }),
   model: Schema.Struct({
-    typed: Schema.String,
+    draft: Draft,
     row: Row,
     hopping: Schema.Boolean,
     shaking: Schema.Boolean,
@@ -252,20 +268,34 @@ const openBoard = ($: {
     : undefined;
 };
 
+/** Changes the row. A lost Guess keeps its message until the word it speaks of is another one. */
+const editRow = (edit: (draft: typeof Draft.Type) => typeof Draft.Type) =>
+  GameDef.update(($) => {
+    if (openBoard($) === undefined) return $.model;
+    const draft = edit($.model.draft);
+    const isSameWord = wordOf(draft) === wordOf($.model.draft);
+    return $.evolve({ draft, row: isSameWord ? $.model.row : Row.Typing() });
+  });
+
 const pressedEnter = GameDef.update("PressedEnter", ($, { day }) => {
   const board = openBoard($);
   const { track } = $.props;
-  const { typed } = $.model;
+  const { draft } = $.model;
+  const word = wordOf(draft);
   if (board === undefined) return $.model;
   if (board.day !== day) return $.combine(refuse(TROUBLE.BoardExpired));
-  if (typed.length < track.length) return $.combine(refuse("Not enough letters."));
+  if (word === null) {
+    return $.combine(refuse("Not enough letters.")).evolve({ draft: ringFirstGap(draft) });
+  }
   // A refusal of the last word would read as one of this.
   return $.evolve({ row: Row.Sent(), note: null }).run(
-    SendGuess.make({ track, word: typed, day: board.day }),
+    SendGuess.make({ track, word, day: board.day }),
   );
 });
 
-const emptyRow = GameDef.update(($) => $.evolve({ row: Row.Typing(), typed: "" }));
+const emptyRow = GameDef.update(($) =>
+  $.evolve({ row: Row.Typing(), draft: emptyDraft($.props.track.length) }),
+);
 
 const scoredGuess = GameDef.update("ScoredGuess", ($, { game }) => {
   return $.model.reducedMotion
@@ -286,11 +316,24 @@ const completedReveal = GameDef.update("CompletedReveal", ($) => {
 });
 
 /*
-  A focused button or link owns its own Enter. Without this, tabbing to a key on the screen and
-  pressing it would send the row as well as type the letter. The event's payload does not say what
-  has focus, so the document is asked.
+  A focused button or link owns its own Enter and Space. Without this, tabbing to a key on the
+  screen and pressing it would send the row as well as type the letter. The event's payload does
+  not say what has focus, so the document is asked.
 */
 const isControlFocused = () => globalThis.document?.activeElement?.closest("a, button") != null;
+
+const pressedKey = (key: string) => {
+  switch (key) {
+    case "Enter":
+      return GameMessage.PressedEnter({ day: wordlexDay() });
+    case "Delete":
+      return GameMessage.PressedDelete();
+    case "Space":
+      return GameMessage.PressedSpace();
+    default:
+      return GameMessage.PressedLetter({ letter: key });
+  }
+};
 
 const view = GameDef.view((h, model) => {
   const { next, track } = h.props;
@@ -328,6 +371,14 @@ const view = GameDef.view((h, model) => {
               .children(result.waiting ? "Trying…" : "Try again"),
       );
 
+  const typingHint = () => {
+    if (!ready || over || !hasNoLetters(model.draft)) return false;
+    if (guesses.length === 0) return "Type to start.";
+    return (
+      guesses.length === 1 && turning === null && ringOf(model.draft) === 0 && "Space skips a Tile."
+    );
+  };
+
   const hint =
     Row.is("Unanswered")(model.row) && !over
       ? h.span
@@ -342,7 +393,7 @@ const view = GameDef.view((h, model) => {
             .class(buttonClass("neutral"))
             .on("click", GameMessage.ClickedSeeResult())
             .children("See result")
-        : ready && guesses.length === 0 && model.typed === "" && "Type to start.";
+        : typingHint();
 
   /*
     Always two lines of room, because the longest message needs both on a phone, and the board must
@@ -377,7 +428,7 @@ const view = GameDef.view((h, model) => {
               Board(h, {
                 length: track.length,
                 guesses,
-                typed: model.typed,
+                draft: model.draft,
                 revealing: turning,
                 hopping: model.hopping,
                 shaking: model.shaking,
@@ -385,6 +436,7 @@ const view = GameDef.view((h, model) => {
                 over,
                 ready,
                 interrupted: trouble !== undefined,
+                onPressTile: (column) => GameMessage.PressedTile({ column }),
               }).children(problem),
               strip,
             ),
@@ -396,12 +448,7 @@ const view = GameDef.view((h, model) => {
             : Keyboard(h, {
                 guesses: turning === null ? guesses : guesses.slice(0, turning),
                 ready,
-                onPress: (key) =>
-                  key === "Enter"
-                    ? GameMessage.PressedEnter({ day: wordlexDay() })
-                    : key === "Delete"
-                      ? GameMessage.PressedDelete()
-                      : GameMessage.PressedLetter({ letter: key }),
+                onPress: pressedKey,
               }),
         ),
       model.sheet &&
@@ -425,8 +472,8 @@ const view = GameDef.view((h, model) => {
  * does not know: what is typed, which row is turning, whether the sheet is up.
  */
 export const Game = GameDef.make({
-  init: () => ({
-    typed: "",
+  init: ($) => ({
+    draft: emptyDraft($.props.track.length),
     row: Row.Typing(),
     hopping: false,
     shaking: false,
@@ -438,14 +485,11 @@ export const Game = GameDef.make({
     wide: globalThis.matchMedia?.(SIDEBAR_QUERY).matches ?? false,
   }),
   update: {
-    PressedLetter: ($, { letter }) =>
-      openBoard($) !== undefined && $.model.typed.length < $.props.track.length
-        ? $.evolve({ typed: (typed) => typed + letter, row: Row.Typing() })
-        : $.model,
-    PressedDelete: ($) =>
-      openBoard($) === undefined
-        ? $.model
-        : $.evolve({ typed: (typed) => typed.slice(0, -1), row: Row.Typing() }),
+    PressedLetter: ($, { letter }) => $.combine(editRow((draft) => typeLetter(draft, letter))),
+    PressedDelete: editRow(deleteLetter),
+    PressedSpace: editRow(skipTile),
+    PressedArrow: ($, { by }) => $.combine(editRow((draft) => moveRing(draft, by))),
+    PressedTile: ($, { column }) => $.combine(editRow((draft) => ringTile(draft, column))),
     PressedEnter: pressedEnter,
     PressedEscape: closedSheet,
     // The button stays enabled while it reads: a disabled one would lose focus in mid-press.
@@ -472,22 +516,27 @@ export const Game = GameDef.make({
     CompletedWaitBeforeSheet: openedSheet,
     CompletedWaitWithNote: ($) => ($.model.sheet ? $.model : $.evolve({ note: null })),
   },
-  subscriptions: ({ props }) => [
+  subscriptions: ({ model, props, queries }) => [
     HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reduced) =>
       GameMessage.ChangedReducedMotion({ reduced }),
     ),
     HtmlSubscription.onMediaQuery(SIDEBAR_QUERY, (wide) => GameMessage.ChangedWide({ wide })),
-    HtmlSubscription.onDocument("keydown", ({ alt, ctrl, defaultPrevented, key, meta }) => {
-      if (props.popupOpen || defaultPrevented || alt || ctrl || meta) return undefined;
-      if (key === "Escape") return GameMessage.PressedEscape();
-      if (key === "Backspace") return GameMessage.PressedDelete();
-      if (key === "Enter" && !isControlFocused()) {
-        return GameMessage.PressedEnter({ day: wordlexDay() });
-      }
-      return /^[a-z]$/i.test(key)
-        ? GameMessage.PressedLetter({ letter: key.toUpperCase() })
-        : undefined;
-    }),
+    // Every message here cancels the key's default, so a key that does nothing must return none.
+    HtmlSubscription.onDocument(
+      "keydown",
+      ({ alt, ctrl, defaultPrevented, key, meta }) => {
+        if (props.popupOpen || defaultPrevented || alt || ctrl || meta) return undefined;
+        if (key === "Escape") return model.sheet ? GameMessage.PressedEscape() : undefined;
+        if (key === "Backspace") return GameMessage.PressedDelete();
+        if (key === "Enter" && !isControlFocused()) return pressedKey("Enter");
+        if (/^[a-z]$/i.test(key)) return GameMessage.PressedLetter({ letter: key.toUpperCase() });
+        if (boardIn(queries.board)?.status !== "playing") return undefined;
+        if (key === "ArrowLeft") return GameMessage.PressedArrow({ by: -1 });
+        if (key === "ArrowRight") return GameMessage.PressedArrow({ by: 1 });
+        return key === " " && !isControlFocused() ? GameMessage.PressedSpace() : undefined;
+      },
+      { preventDefault: true },
+    ),
   ],
   view,
 });
