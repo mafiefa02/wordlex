@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { Component } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import type { Board } from "#api/Api";
+import { hasNoLetters, wordOf } from "./Draft.ts";
 import {
   Game,
   GameEvents,
@@ -44,15 +45,17 @@ const type = (story: OpenGame, word: string) => {
   for (const letter of word) story.send(GameMessage.PressedLetter({ letter }));
   return story;
 };
+const word = (story: OpenGame) => wordOf(story.model.draft);
+const isEmpty = (story: OpenGame) => hasNoLetters(story.model.draft);
 const sentGuess = SendGuess.make({ track, word: "CREAK", day });
 
 describe("Game", () => {
   it.effect("fills the row, stops at its end, and deletes from its end", () =>
     Effect.gen(function* () {
       const story = type(yield* opened(empty), "CREAKS");
-      assert.strictEqual(story.model.typed, "CREAK");
-      story.send(GameMessage.PressedDelete());
-      assert.strictEqual(story.model.typed, "CREA");
+      assert.strictEqual(word(story), "CREAK");
+      type(story.send(GameMessage.PressedDelete()), "M");
+      assert.strictEqual(word(story), "CREAM");
     }),
   );
 
@@ -62,14 +65,14 @@ describe("Game", () => {
         "board",
         new Trouble({ reason: "Unreachable" }),
       );
-      assert.strictEqual(type(failed, "A").model.typed, "");
+      assert.isTrue(isEmpty(type(failed, "A")));
 
       const over = type(yield* opened(after("won", 1)), "A").send(enter);
-      assert.strictEqual(over.model.typed, "");
+      assert.isTrue(isEmpty(over));
 
       const out = type(yield* opened(empty), "CREAK").send(enter);
       out.keepPending(SendGuess).send(GameMessage.PressedDelete()).send(enter);
-      assert.strictEqual(out.model.typed, "CREAK");
+      assert.strictEqual(word(out), "CREAK");
       out.expectExact(sentGuess).resolve(SendGuess, GameMessage.LostGuess());
     }),
   );
@@ -99,10 +102,18 @@ describe("Game", () => {
         .send(enter)
         .expectExact(sentGuess)
         .resolve(SendGuess, GameMessage.LostGuess());
-      expect(story.model).toMatchObject({ typed: "CREAK", row: Row.Unanswered() });
+      assert.strictEqual(word(story), "CREAK");
+      expect(story.model.row).toEqual(Row.Unanswered());
 
       // A letter changes nothing in a full row, so the message has to stay.
       story.send(GameMessage.PressedLetter({ letter: "S" }));
+      expect(story.model.row).toEqual(Row.Unanswered());
+
+      story
+        .send(GameMessage.PressedArrow({ by: -1 }))
+        .send(GameMessage.PressedSpace())
+        .send(GameMessage.PressedTile({ column: 0 }));
+      type(story, "C");
       expect(story.model.row).toEqual(Row.Unanswered());
 
       story.send(enter).expectExact(sentGuess).resolve(SendGuess, GameMessage.LostGuess());
@@ -121,8 +132,8 @@ describe("Game", () => {
         .emitted(GameEvents.ToggledTurning({ turning: true }))
         .resolve(KeepBoard, null)
         .loaded("board", game);
+      assert.isTrue(isEmpty(story));
       expect(story.model).toMatchObject({
-        typed: "",
         row: Row.Turning({ index: 0 }),
         sheet: false,
       });
@@ -162,7 +173,8 @@ describe("Game", () => {
         .resolve(KeepBoard, null)
         .resolve(WaitForShake, GameMessage.CompletedShake())
         .resolve(WaitWithNote, GameMessage.CompletedWaitWithNote());
-      expect(story.model).toMatchObject({ typed: "CREAK", row: Row.Typing() });
+      assert.strictEqual(word(story), "CREAK");
+      expect(story.model.row).toEqual(Row.Typing());
     }),
   );
 
@@ -172,7 +184,8 @@ describe("Game", () => {
         .send(enter)
         .resolve(SendGuess, GameMessage.FoundGameOver({ game: after("lost", 6) }))
         .resolve(KeepBoard, null);
-      expect(story.model).toMatchObject({ typed: "", sheet: true });
+      assert.isTrue(isEmpty(story));
+      assert.isTrue(story.model.sheet);
     }),
   );
 

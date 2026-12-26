@@ -1,6 +1,7 @@
 import { guessBudget, type Track } from "@wordlex/domain/track";
 import type { Html } from "effect/ui/html";
 import type { Board as BoardData } from "#api/Api";
+import { type Draft, ringOf } from "./Draft.ts";
 
 /*
   A Tile is the smallest of three sizes: a cap, so a 5-Tile board is not slabs on a desktop, what
@@ -52,7 +53,7 @@ export const Board = <M>(
   props: {
     readonly length: Track["length"];
     readonly guesses: BoardData["guesses"];
-    readonly typed: string;
+    readonly draft: typeof Draft.Type;
     /** The row in the middle of its turn. */
     readonly revealing: number | null;
     readonly hopping: boolean;
@@ -64,18 +65,21 @@ export const Board = <M>(
     readonly ready: boolean;
     /** The rows a message needs are hidden, not dropped, so nothing moves when it arrives. */
     readonly interrupted: boolean;
+    readonly onPressTile: (column: number) => M;
   },
 ) => {
-  const { guesses, hopping, length, revealing, typed } = props;
+  const { draft, guesses, hopping, length, revealing } = props;
   const budget = guessBudget(length);
   const live = props.ready && !props.over ? guesses.length : -1;
+  const ring = props.pending ? null : ringOf(draft);
   const hidden = props.interrupted ? middleRows(budget) : [];
 
   const tile = (row: number, column: number) => {
     const isLive = row === live;
     const guess = guesses[row];
     const mark = guess?.marks[column];
-    const letter = (guess?.word.toUpperCase() ?? (isLive ? typed : "")).charAt(column);
+    const letter =
+      guess?.word.toUpperCase().charAt(column) ?? (isLive ? draft.letters[column] : "");
     const turns = row === revealing;
     const hops = hopping && row === guesses.length - 1;
     const waits = isLive && props.pending;
@@ -94,9 +98,25 @@ export const Board = <M>(
         "data-mark": mark,
         "data-blank": props.ready ? undefined : "",
         "data-filled": isLive && letter !== "" ? "" : undefined,
-        "data-next": isLive && column === typed.length ? "" : undefined,
+        "data-next": isLive && column === ring ? "" : undefined,
       })
-      .children(letter);
+      .children(
+        // Inside the Tile and not in its place, so that the Tile stays one element when its row is
+        // scored, and its waiting wave can ease back.
+        isLive
+          ? h.button
+              .class("grid place-items-center place-self-stretch rounded-[inherit]")
+              .attrs({
+                type: "button",
+                tabindex: "-1",
+                "aria-label": `Tile ${column + 1}, ${letter || "empty"}`,
+              })
+              // Focus would give the Player's next Enter or Space to the Tile.
+              .on("mousedown", () => undefined, { preventDefault: "always" })
+              .on("click", () => props.onPressTile(column))
+              .children(letter)
+          : letter,
+      );
   };
 
   return h.section

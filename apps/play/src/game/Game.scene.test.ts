@@ -46,6 +46,13 @@ const press = (scene: OpenGame, ...keys: ReadonlyArray<string>) => {
 const typed = (scene: OpenGame) =>
   scene.all(Locator.attr("data-filled")).map(Locator.textOf).join("");
 
+const ringed = (scene: OpenGame, name: string) =>
+  scene
+    .expect(Locator.attr("data-next"))
+    .toHaveCount(1)
+    .expect(Locator.inside(Locator.attr("data-next"), button(name)))
+    .toExist();
+
 describe("Game", () => {
   it.effect("holds the keyboard back until there is a board", () =>
     Effect.gen(function* () {
@@ -99,22 +106,106 @@ describe("Game", () => {
         .fireDocument("keydown", { key: "r", meta: true })
         .expectIgnored()
         .fireDocument("keydown", { key: "a", ctrl: true })
+        .expectIgnored()
+        .fireDocument("keydown", { key: "ArrowLeft", alt: true })
         .expectIgnored();
 
       const behind = yield* open(empty, true);
-      for (const key of ["a", "Backspace", "Enter", "Escape"]) {
+      for (const key of ["a", " ", "ArrowLeft", "Backspace", "Enter", "Escape"]) {
         behind.fireDocument("keydown", { key }).expectIgnored();
       }
     }),
   );
 
-  it.effect("leaves Enter to the button or link that has focus", () =>
+  it.effect("leaves Enter and Space to the button or link that has focus", () =>
     Effect.gen(function* () {
       const scene = press(yield* open(empty), ..."creak");
       vi.stubGlobal("document", { activeElement: { closest: () => ({}) } });
-      scene.fireDocument("keydown", { key: "Enter" }).expectIgnored();
+      scene
+        .fireDocument("keydown", { key: "Enter" })
+        .expectIgnored()
+        .fireDocument("keydown", { key: " " })
+        .expectIgnored();
       vi.unstubAllGlobals();
       press(scene, "Enter").resolve(SendGuess, GameMessage.LostGuess());
+    }),
+  );
+
+  it.effect(
+    "leaves a gap with the Space key, fills it by pressing its Tile, and sends the word",
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* open(empty);
+        for (const key of ["C", "Space", "E", "A", "K"]) scene.click(button(key));
+        scene.click(button("Tile 4, A")).click(button("Tile 2, empty"));
+        ringed(scene, "Tile 2, empty").click(button("R"));
+        scene.expect(Locator.attr("data-next")).toBeAbsent();
+        scene
+          .click(button("Enter"))
+          .expectExact(SendGuess.make({ track, word: "CREAK", day }))
+          .resolve(SendGuess, GameMessage.LostGuess());
+      }),
+  );
+
+  it.effect("refuses a row with a gap, sends nothing, and rings the first gap", () =>
+    Effect.gen(function* () {
+      const scene = press(yield* open(empty), "s", " ", "e", "n", "Enter")
+        .expectExact(WaitWithNote, WaitForShake)
+        .resolve(WaitForShake, GameMessage.CompletedShake())
+        .expect(HtmlLocator.role("status"))
+        .toHaveText("Not enough letters.");
+      ringed(scene, "Tile 2, empty").resolve(WaitWithNote, GameMessage.CompletedWaitWithNote());
+    }),
+  );
+
+  it.effect("moves the ring with the arrows and Space, and keeps the page from scrolling", () =>
+    Effect.gen(function* () {
+      const scene = press(yield* open(empty), "s");
+      for (const [key, name] of [
+        [" ", "Tile 3, empty"],
+        ["ArrowLeft", "Tile 2, empty"],
+        ["ArrowLeft", "Tile 1, S"],
+        ["ArrowRight", "Tile 2, empty"],
+      ] as const) {
+        ringed(scene.fireDocument("keydown", { key }).expectDefaultPrevented(), name);
+      }
+
+      const over = yield* open({ ...empty, status: "won", guesses: [creak] });
+      over.fireDocument("keydown", { key: " " }).expectIgnored();
+    }),
+  );
+
+  it.effect("does not give focus to a pressed Tile or key", () =>
+    Effect.gen(function* () {
+      const scene = yield* open(empty);
+      for (const name of ["Tile 2, empty", "Space"]) {
+        scene
+          .fire(button(name), "mousedown", { button: 0 })
+          .expectDefaultPrevented()
+          .expectIgnored();
+      }
+    }),
+  );
+
+  it.effect("says what Space does on the empty row after the first Guess", () =>
+    Effect.gen(function* () {
+      const hint = Locator.text("Space skips a Tile.");
+      const game: Board = { ...empty, guesses: [creak] };
+      const scene = press(yield* open(empty), ..."creak", "Enter")
+        .resolve(SendGuess, GameMessage.ScoredGuess({ game }))
+        .emitted(GameEvents.ToggledTurning({ turning: true }))
+        .resolve(KeepBoard, null)
+        .loaded("board", game)
+        .expect(hint)
+        .toBeAbsent()
+        .resolve(WaitForReveal, GameMessage.CompletedReveal())
+        .emitted(GameEvents.ToggledTurning({ turning: false }))
+        .expect(hint)
+        .toExist();
+      press(scene, " ").expect(hint).toBeAbsent();
+
+      (yield* open({ ...empty, guesses: [creak, creak] })).expect(hint).toBeAbsent();
+      (yield* open({ ...empty, status: "won", guesses: [creak] })).expect(hint).toBeAbsent();
     }),
   );
 

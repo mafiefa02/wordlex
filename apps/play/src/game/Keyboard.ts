@@ -3,7 +3,7 @@ import type { Html } from "effect/ui/html";
 import type { Board } from "#api/Api";
 import { icon } from "#components/icons";
 
-const ROWS = [[..."QWERTYUIOP"], [..."ASDFGHJKL"], ["Enter", ..."ZXCVBNM", "Delete"]];
+const ROWS = [[..."QWERTYUIOP"], [..."ASDFGHJKL", "Space"], ["Enter", ..."ZXCVBNM", "Delete"]];
 
 const KEY =
   "grid h-[54px] min-w-0 place-items-center rounded-md bg-key font-semibold transition-[background-color,color,translate] duration-200 ease-out select-none active:translate-y-0.5 active:brightness-[.88] data-mark:bg-(--mark-bg) data-mark:text-(--mark-fg)";
@@ -55,14 +55,22 @@ export const Keyboard = <M>(
         h.div.class("flex justify-center gap-[5px]").children(
           row.map((key) =>
             h.button
-              .class(KEY, key.length > 1 ? WIDE : LETTER)
+              .class(KEY, key === "Enter" || key === "Delete" ? WIDE : LETTER)
               .attrs({
                 type: "button",
                 "aria-label": key,
                 "data-mark": marks.get(key),
               })
+              // Focus would give the Player's next physical Enter or Space to this key.
+              .on("mousedown", () => undefined, { preventDefault: "always" })
               .on("click", () => props.onPress(key))
-              .children(key === "Delete" ? icon(h, "delete", "size-5 stroke-[1.5]") : key),
+              .children(
+                key === "Delete"
+                  ? icon(h, "delete", "size-5 stroke-[1.5]")
+                  : key === "Space"
+                    ? icon(h, "space", "size-5 stroke-[1.5]")
+                    : key,
+              ),
           ),
         ),
       ),
